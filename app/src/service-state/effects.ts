@@ -11,7 +11,7 @@ import {
   type SubscriptionEvent,
   type WebSocketSubscriber,
 } from "@biko-jobs/api-client";
-import type { Action } from "./reducer.ts";
+import type { Action } from "./action.ts";
 import type { BlobUUID, State, StreamName } from "./state.ts";
 import { makeThumbnail } from "../utilities/make-thumbnail.ts";
 
@@ -54,15 +54,15 @@ export type Effect =
       onError: ActionCreator<{ key: string; timestamp: Temporal.Instant; error: unknown }>;
     }
   | {
-      type: "persistent/fetch events by master key";
+      type: "service/fetch events by master key";
       masterKey: MasterKeyPair;
       authToken: AuthToken;
       after: ActionCreator<{ streams: Stream[]; events: StreamEvent[] }>;
     }
-  | { type: "persistent/post stream event"; event: StreamEvent; authToken: AuthToken }
-  | { type: "blob/put blob"; blob: StreamBlob; authToken: AuthToken }
+  | { type: "service/post stream event"; event: StreamEvent; authToken: AuthToken }
+  | { type: "service/put blob"; blob: StreamBlob; authToken: AuthToken }
   | {
-      type: "stream/create";
+      type: "service/create stream";
       name: string;
       access: MasterKeyPublic[];
       authToken: AuthToken;
@@ -80,6 +80,10 @@ export type Effect =
         thumbnail: { uuid: BlobUUID; data: Bytes };
       }>;
     };
+
+export function effect(effect: Effect): State["outbox"][number] {
+  return { key: crypto.randomUUID(), effect };
+}
 
 export type Effector = (
   effect: Effect,
@@ -138,7 +142,7 @@ export function makeEffector(client: ApiClient): Effector {
         await new Promise<void>((res, rej) => {
           let isConnected = false;
           const subscriber: WebSocketSubscriber = {
-            getStream: (name) => getSnapshot().streams.get(name),
+            getStream: (name) => getSnapshot().serviceState.streams.get(name),
             getMasterKey: (uuid) => {
               const state = getSnapshot();
               if (
@@ -169,21 +173,21 @@ export function makeEffector(client: ApiClient): Effector {
         });
         break;
       }
-      case "persistent/fetch events by master key": {
+      case "service/fetch events by master key": {
         const streams = await client.listStreams(effect.masterKey, effect.authToken);
         const events = await client.getEventsByStreams(streams, effect.authToken);
         effect.after({ streams, events }).forEach(dispatch);
         break;
       }
-      case "persistent/post stream event": {
+      case "service/post stream event": {
         await client.addEvent(effect.event, effect.authToken);
         break;
       }
-      case "blob/put blob": {
+      case "service/put blob": {
         await client.putBlob(effect.blob, effect.authToken);
         break;
       }
-      case "stream/create": {
+      case "service/create stream": {
         const stream = await client.addStream(
           { name: effect.name, access: effect.access },
           effect.authToken,
@@ -209,6 +213,8 @@ export function makeEffector(client: ApiClient): Effector {
           .forEach(dispatch);
         break;
       }
+      default:
+        effect satisfies never;
     }
   };
   return (effect, dispatch, getSnapshot) =>

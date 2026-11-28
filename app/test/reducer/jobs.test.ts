@@ -1,3 +1,4 @@
+import "temporal-polyfill/global";
 import { describe, expect, test } from "vitest";
 import type {
   AuthToken,
@@ -11,11 +12,8 @@ import type { BlobUUID, State, StreamName } from "../../src/service-state/state.
 import { initialState as initialPersistentState } from "../../src/service-state/persistent/state.ts";
 import type { Effect, Effector } from "../../src/service-state/effects.ts";
 import { Store } from "../../src/service-state/store.ts";
-import { enableMapSet } from "immer";
-import type { Action } from "../../src/service-state/reducer.ts";
 import type { StreamAction } from "../../src/service-state/persistent/action.ts";
-
-enableMapSet();
+import type { Action } from "../../src/service-state/action.ts";
 
 type IMockEffector = { effector: Effector };
 class MockEffector implements IMockEffector {
@@ -29,35 +27,36 @@ class MockEffector implements IMockEffector {
   async effector(effect: Effect, dispatch: (action: Action) => void) {
     await new Promise((res) => setTimeout(res, 0));
     switch (effect.type) {
-      case "stream/create": {
+      case "service/create stream": {
         this.streams.set(effect.name, []);
         effect.after({ name: effect.name } as Stream).forEach(dispatch);
         break;
       }
-      case "persistent/post stream event": {
+      case "service/post stream event": {
         const stream = this.streams.get(effect.event.stream.name);
         if (stream === undefined) break;
         stream.push(effect.event);
         break;
       }
-      case "blob/put blob": {
+      case "service/put blob": {
         if (!this.streams.has(effect.blob.stream.name)) break;
         this.blobs.set(effect.blob.uuid, effect.blob.data);
         break;
       }
       case "photos/process photo": {
-        dispatch({
-          type: "photo/receive processed photo",
-          streamName: effect.streamName,
-          fullSize: {
-            uuid: effect.fullSizeUUID,
-            data: await effect.blob.bytes(),
-          },
-          thumbnail: {
-            uuid: effect.thumbnailUUID,
-            data: Buffer.from("fake thumbnail", "utf-8"),
-          },
-        });
+        effect
+          .after({
+            streamName: effect.streamName,
+            fullSize: {
+              uuid: effect.fullSizeUUID,
+              data: await effect.blob.bytes(),
+            },
+            thumbnail: {
+              uuid: effect.thumbnailUUID,
+              data: Buffer.from("fake thumbnail", "utf-8"),
+            },
+          })
+          .forEach(dispatch);
         break;
       }
     }
@@ -75,9 +74,7 @@ const loggedInState: State = {
       cachedAuthToken: "fake auth token" as any as AuthToken,
     },
   },
-  persistent: initialPersistentState,
-  streams: new Map(),
-  pendingTasks: [],
+  serviceState: { persistent: initialPersistentState, streams: new Map(), pendingTasks: [] },
   outbox: [],
   errors: [],
 };
@@ -106,14 +103,14 @@ function makeStore() {
 describe("job creation", () => {
   test("job creation works", async () => {
     const { store } = makeStore();
-    store.dispatch({ type: "persistent/create stream", name: "some stream" });
+    store.dispatch({ type: "service/create stream", name: "some stream" });
     await outboxEmpty(store);
-    expect(store.getSnapshot().streams.has("some stream")).toBe(true);
+    expect(store.getSnapshot().serviceState.streams.has("some stream")).toBe(true);
   });
 
   test("job creation and immediate data submission works", async () => {
     const { store, mockEffector } = makeStore();
-    store.dispatch({ type: "persistent/create stream", name: "some job" });
+    store.dispatch({ type: "service/create stream", name: "some job" });
     const upsertAction: StreamAction = {
       version: 3,
       type: "job action",
@@ -128,13 +125,13 @@ describe("job creation", () => {
     };
     const actionUUID = crypto.randomUUID();
     store.dispatch({
-      type: "persistent/dispatch stream action",
+      type: "service/dispatch stream action",
       streamName: "some job",
       eventUUID: actionUUID,
       action: upsertAction,
     });
     await outboxEmpty(store);
-    const job = store.getSnapshot().persistent.jobs.get("some job");
+    const job = store.getSnapshot().serviceState.persistent.jobs.get("some job");
     expect(job).toBeDefined();
     expect(job!.customerName).toBe("some customer");
     const streamActions = mockEffector.streams.get("some job");
@@ -147,7 +144,7 @@ describe("job creation", () => {
 describe("job edit", () => {
   test("photo submission works with existing stream", async () => {
     const { store, mockEffector } = makeStore();
-    store.dispatch({ type: "persistent/create stream", name: "some job" });
+    store.dispatch({ type: "service/create stream", name: "some job" });
     await outboxEmpty(store);
     const fakePhoto = Buffer.from([1, 2, 3]);
     const fakePhotoBlob = new Blob([fakePhoto]);
@@ -179,7 +176,7 @@ describe("job edit", () => {
       blob: fakePhotoBlob,
     });
     await outboxEmpty(store);
-    store.dispatch({ type: "persistent/create stream", name: "some job" });
+    store.dispatch({ type: "service/create stream", name: "some job" });
     await outboxEmpty(store);
     expect(mockEffector.blobs.get(fullSizeUUID)).toStrictEqual(new Uint8Array(fakePhoto));
     expect(mockEffector.blobs.get(thumbnailUUID)).toBeDefined();

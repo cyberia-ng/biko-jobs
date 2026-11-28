@@ -1,11 +1,11 @@
-import { produce } from "immer";
 import type { State } from "./state.ts";
 import pick from "lodash/pick.js";
 import type { StreamAction } from "./action.ts";
 import type { StreamEvent } from "@biko-jobs/api-client";
+import { create } from "mutative";
 
 export function reducer(state: State, event: StreamEvent<StreamAction>): State {
-  return produce(state, (state) => {
+  return create(state, (state) => {
     if (state.processedJobActions.has(event.uuid)) {
       return;
     }

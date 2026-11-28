@@ -15,7 +15,6 @@ import { EditJob } from "./screens/edit-job.tsx";
 import { JobDetail } from "./screens/job-detail.tsx";
 import { AppContext, type AppContextT } from "./context.ts";
 import { Store as ServiceStore } from "./service-state/store.ts";
-import { enableMapSet } from "immer";
 import { ApiClient } from "@biko-jobs/api-client";
 import { Login } from "./screens/login.tsx";
 import { Archive } from "./screens/archive.tsx";
@@ -23,8 +22,6 @@ import { makeEffector } from "./service-state/effects.ts";
 import { useNavigation } from "./navigation/store.ts";
 import { BulkActions } from "./screens/bulk-actions.tsx";
 import { initialState } from "./service-state/state.ts";
-
-enableMapSet();
 
 window.onload = () => {
   if (import.meta.env.MODE !== "production") {

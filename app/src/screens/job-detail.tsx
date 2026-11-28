@@ -22,7 +22,7 @@ import {
 } from "../service-state/persistent/action.ts";
 import type { Job } from "../service-state/persistent/state.ts";
 import { basicScreen, editJob } from "../navigation/state.ts";
-import { streamAction } from "../service-state/reducer.ts";
+import { streamAction } from "../service-state/action.ts";
 
 export function JobDetail() {
   const { state, dispatch: dispatchOuter, navigationState, navigate } = useContext(AppContext);
@@ -32,7 +32,7 @@ export function JobDetail() {
   if (navigationState.screen !== "job detail") {
     return <></>;
   }
-  const job_ = state.persistent.jobs.get(navigationState.uuid);
+  const job_ = state.serviceState.persistent.jobs.get(navigationState.uuid);
   if (job_ === undefined) {
     return <></>;
   }

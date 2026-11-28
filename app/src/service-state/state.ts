@@ -11,7 +11,6 @@ import {
   initialState as initialPersistentState,
 } from "./persistent/state.ts";
 import type { StreamAction } from "./persistent/action.ts";
-import type { WritableDraft } from "immer";
 
 export type StreamName = string;
 export type BlobUUID = string;
@@ -35,12 +34,14 @@ export type State = {
       | { type: "not logged in" };
     eventStreamUnsubscribe?: () => void;
   };
-  streams: Map<StreamName, Stream>;
-  persistent: PersistentState;
-  pendingTasks: Array<
-    | { type: "stream action"; streamName: StreamName; uuid: EventUUID; data: StreamAction }
-    | { type: "blob upload"; streamName: StreamName; uuid: BlobUUID; data: Bytes }
-  >;
+  serviceState: {
+    streams: Map<StreamName, Stream>;
+    persistent: PersistentState;
+    pendingTasks: Array<
+      | { type: "stream action"; streamName: StreamName; uuid: EventUUID; data: StreamAction }
+      | { type: "blob upload"; streamName: StreamName; uuid: BlobUUID; data: Bytes }
+    >;
+  };
   outbox: Array<{ key: string; effect: Effect }>;
   errors: Array<{ key: string; timestamp: Temporal.Instant } & Error>;
 };
@@ -55,9 +56,11 @@ export const initialState: State = {
     masterKeys: "not loaded",
     login: { type: "not logged in" },
   },
-  streams: new Map(),
-  persistent: initialPersistentState,
-  pendingTasks: [],
+  serviceState: {
+    streams: new Map(),
+    persistent: initialPersistentState,
+    pendingTasks: [],
+  },
   outbox: [
     {
       key: crypto.randomUUID(),
@@ -77,7 +80,7 @@ export const initialState: State = {
   errors: [],
 };
 
-export function getAuthToken(state: State | WritableDraft<State>): AuthToken | undefined {
+export function getAuthToken(state: State): AuthToken | undefined {
   switch (state.loginState.login.type) {
     case "not logged in":
     case "loading":

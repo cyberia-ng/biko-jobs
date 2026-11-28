@@ -6,7 +6,6 @@ import type { Job } from "../service-state/persistent/state.ts";
 import omit from "lodash/omit.js";
 import { jobDetail } from "../navigation/state.ts";
 import { Page } from "../components/page.tsx";
-import { produce } from "immer";
 import {
   Modal,
   ModalBody,
@@ -17,8 +16,9 @@ import {
   ModalHeader,
   ModalTitle,
 } from "../components/modal.tsx";
-import { streamAction } from "../service-state/reducer.ts";
+import { streamAction } from "../service-state/action.ts";
 import type { BlobUUID } from "../service-state/state.ts";
+import { create } from "mutative";
 
 export function EditJob(props: { new_?: boolean }) {
   const isNew = props.new_ ?? false;
@@ -45,7 +45,7 @@ export function EditJob(props: { new_?: boolean }) {
     setUnsaved({ type: "dirty", unhook });
   }
   function submit(job: UpsertJob, jobUUID: string, newPhotos: NewPhotos) {
-    if (isNew) dispatch({ type: "persistent/create stream", name: jobUUID });
+    if (isNew) dispatch({ type: "service/create stream", name: jobUUID });
     dispatch(streamAction(jobUUID, upsertJob(job)));
     for (const photo of newPhotos) {
       dispatch({
@@ -75,7 +75,7 @@ export function EditJob(props: { new_?: boolean }) {
     if (navigationState.screen !== "edit job") {
       throw new Error("unreachable");
     }
-    job = state.persistent.jobs.get(navigationState.uuid);
+    job = state.serviceState.persistent.jobs.get(navigationState.uuid);
     if (job === undefined) {
       content = "Job does not exist";
     } else {
@@ -115,7 +115,7 @@ type FormData = {
 };
 type FormAction = { type: "partial" } & Partial<FormData>;
 function formReducer(state: FormData, action: FormAction): FormData {
-  return produce(state, (state) => {
+  return create(state, (state) => {
     switch (action.type) {
       case "partial":
         Object.assign(state, omit(action, "type"));

@@ -1,6 +1,6 @@
 import { createContext } from "react";
 import type { State } from "./service-state/state.ts";
-import type { Action } from "./service-state/reducer.ts";
+import type { Action } from "./service-state/action.ts";
 import type { State as NavigationState } from "./navigation/state.ts";
 import type { Store as NavigationStore } from "./navigation/store.ts";
 import type { Bytes } from "@biko-jobs/api-client";

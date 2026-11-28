@@ -1,7 +1,8 @@
 import type { ApiClient, Bytes } from "@biko-jobs/api-client";
 import type { Effector } from "./effects.ts";
-import { reducer, type Action } from "./reducer.ts";
 import { getAuthToken, type State } from "./state.ts";
+import type { Action } from "./action.ts";
+import { reducer } from "./reducer/index.ts";
 
 export class Store {
   private state: State;
@@ -51,7 +52,7 @@ export class Store {
   }
 
   async getBlob(streamUUID: string, blobUUID: string): Promise<Bytes | undefined> {
-    const stream = this.state.streams.get(streamUUID);
+    const stream = this.state.serviceState.streams.get(streamUUID);
     const authToken = getAuthToken(this.state);
     if (stream === undefined || authToken === undefined) return undefined;
     const blob = await this.apiGetBlob(blobUUID, stream, authToken);

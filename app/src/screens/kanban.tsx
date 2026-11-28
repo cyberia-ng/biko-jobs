@@ -21,7 +21,7 @@ export function Kanban() {
 
 function Column(props: { title: string; statuses: Job["status"][] }) {
   const { state, navigate } = useContext(AppContext);
-  const jobs = Array.from(state.persistent.jobs.values() ?? []).filter(
+  const jobs = Array.from(state.serviceState.persistent.jobs.values() ?? []).filter(
     (job) => !job.archived && props.statuses.includes(job.status),
   );
   return (

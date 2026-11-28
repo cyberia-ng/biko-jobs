@@ -14,12 +14,12 @@ import {
   ModalHeader,
   ModalTitle,
 } from "../components/modal.tsx";
-import { streamAction } from "../service-state/reducer.ts";
+import { streamAction } from "../service-state/action.ts";
 
 export function BulkActions() {
   const { state, dispatch: dispatchOuter } = useContext(AppContext);
-  const jobs = Array.from(state.persistent.jobs.values());
-  function dispatch(action: StreamAction, jobUUID: string) {
+  const jobs = Array.from(state.serviceState.persistent.jobs.values());
+  function dispatch(action: StreamAction,  jobUUID: string) {
     dispatchOuter(streamAction(jobUUID, action));
   }
   return (
