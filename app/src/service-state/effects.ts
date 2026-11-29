@@ -73,6 +73,12 @@ export type Effect =
       authToken: AuthToken;
       after: ActionCreator<{ streams: Stream[]; events: StreamEvent[] }>;
     }
+  | {
+      type: "service/fetch events by known streams";
+      streams: Stream[];
+      authToken: AuthToken;
+      after: ActionCreator<StreamEvent[]>;
+    }
   | { type: "service/post stream event"; event: StreamEvent; authToken: AuthToken }
   | { type: "service/put blob"; blob: StreamBlob; authToken: AuthToken }
   | {
@@ -223,6 +229,11 @@ export function makeEffector(client: ApiClient, navigate: (s: NavigationState) =
         const streams = await client.listStreams(effect.masterKey, effect.authToken);
         const events = await client.getEventsByStreams(streams, effect.authToken);
         effect.after({ streams, events }).forEach(dispatch);
+        break;
+      }
+      case "service/fetch events by known streams": {
+        const events = await client.getEventsByStreams(effect.streams, effect.authToken);
+        effect.after(events).forEach(dispatch);
         break;
       }
       case "service/post stream event": {

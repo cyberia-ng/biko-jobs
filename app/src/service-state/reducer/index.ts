@@ -38,8 +38,23 @@ export function reducer(state: State, action: Action): State {
               ],
             }),
           );
-        } else if (draft.loginState.login.type === "ephemeral") {
-          // TODO
+        } else if (
+          draft.loginState.login.type === "ephemeral" &&
+          state.loginState.login.type === "ephemeral"
+        ) {
+          draft.serviceState.streams = state.serviceState.streams;
+          draft.outbox.push(
+            effect({
+              type: "service/fetch events by known streams",
+              streams: Array.from(state.serviceState.streams.values()),
+              authToken: state.loginState.login.authToken,
+              after: (events) =>
+                events.map((event): Action => ({
+                  type: "service/reduce incoming stream event",
+                  event,
+                })),
+            }),
+          );
         }
         draft.outbox.push(effect(subscribeToEvents(draft.loginState.eventStreamUnsubscribe)));
         break;
