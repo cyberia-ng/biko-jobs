@@ -112,7 +112,7 @@ export type WebSocketSubscriber = {
 };
 
 export class ApiClient {
-  private baseUrl: string;
+  baseUrl: string;
   private ws: WebSocket | undefined;
   private subscribers: Set<WebSocketSubscriber>;
 

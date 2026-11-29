@@ -12,13 +12,27 @@ import {
   type WebSocketSubscriber,
 } from "@biko-jobs/api-client";
 import type { Action } from "./action.ts";
-import type { BlobUUID, State, StreamName } from "./state.ts";
+import type {
+  BlobUUID,
+  PairingApprovalCallback,
+  PairingClientFingerprint,
+  State,
+  StreamName,
+} from "./state.ts";
 import { makeThumbnail } from "../utilities/make-thumbnail.ts";
+import {
+  ClientChannel as PairingClientChannel,
+  ServerChannel as PairingServerChannel,
+  type ClientChannelOpts,
+  type ServerChannelOpts,
+} from "@biko-jobs/api-client/pairing.ts";
+import { type State as NavigationState } from "../navigation/state.ts";
 
 const AUTH_TOKEN_LIFETIME = Temporal.Duration.from({ minutes: 5 });
 const AUTH_TOKEN_REFRESH_INTERVAL = Temporal.Duration.from({
   microseconds: AUTH_TOKEN_LIFETIME.total("microseconds") * 0.9,
 });
+const PAIRING_CLIENT_AUTH_TOKEN_LIFETIME = Temporal.Duration.from({ hours: 6 });
 
 export type ActionCreator<T> = (arg: T) => Action[];
 
@@ -79,7 +93,39 @@ export type Effect =
         fullSize: { uuid: BlobUUID; data: Bytes };
         thumbnail: { uuid: BlobUUID; data: Bytes };
       }>;
-    };
+    }
+  | {
+      type: "pairing/server/begin pairing";
+      channelId: string;
+      after: ActionCreator<PairingServerChannel>;
+      onChannelError: ActionCreator<{ key: string; timestamp: Temporal.Instant; error: unknown }>;
+      onPairingRequest: ActionCreator<{
+        fingerprint: PairingClientFingerprint;
+        approvalCallback: PairingApprovalCallback;
+      }>;
+    }
+  | {
+      type: "pairing/server/approve";
+      masterKey: MasterKeyPair;
+      approvalCallback: PairingApprovalCallback;
+      after: ActionCreator<void>;
+    }
+  | {
+      type: "pairing/server/reject";
+      approvalCallback: PairingApprovalCallback;
+      after: ActionCreator<void>;
+    }
+  | { type: "pairing/server/close channel"; channel: PairingServerChannel }
+  | {
+      type: "pairing/client/request pairing";
+      channelId: string;
+      onChannelError: ActionCreator<{ key: string; timestamp: Temporal.Instant; error: unknown }>;
+      onReady: ActionCreator<PairingClientChannel>;
+      onAccepted: ActionCreator<AuthToken>;
+      onRejected: ActionCreator<void>;
+    }
+  | { type: "pairing/client/cancel pairing"; channel: PairingClientChannel }
+  | { type: "navigate"; state: NavigationState };
 
 export function effect(effect: Effect): State["outbox"][number] {
   return { key: crypto.randomUUID(), effect };
@@ -90,7 +136,7 @@ export type Effector = (
   dispatch: (action: Action) => void,
   getSnapshot: () => State,
 ) => Promise<void>;
-export function makeEffector(client: ApiClient): Effector {
+export function makeEffector(client: ApiClient, navigate: (s: NavigationState) => void): Effector {
   const effector: Effector = async (effect, dispatch, getSnapshot) => {
     switch (effect.type) {
       case "login/fetch master public keys": {
@@ -211,6 +257,93 @@ export function makeEffector(client: ApiClient): Effector {
             },
           })
           .forEach(dispatch);
+        break;
+      }
+      case "pairing/server/begin pairing": {
+        const opts: ServerChannelOpts = {
+          baseUrl: client.baseUrl,
+          channelId: effect.channelId,
+          onError: (error) =>
+            effect
+              .onChannelError({
+                key: crypto.randomUUID(),
+                timestamp: Temporal.Now.instant(),
+                error,
+              })
+              .forEach(dispatch),
+          approve: (fingerprint) => {
+            return new Promise((res) =>
+              effect
+                .onPairingRequest({
+                  fingerprint,
+                  approvalCallback: (approval) => {
+                    res(approval);
+                  },
+                })
+                .forEach(dispatch),
+            );
+          },
+        };
+        const channel = await PairingServerChannel.open(opts);
+        effect.after(channel).forEach(dispatch);
+        break;
+      }
+      case "pairing/server/approve": {
+        const authToken = await AuthToken.init({
+          masterKey: effect.masterKey,
+          expiry: Temporal.Now.instant().add(PAIRING_CLIENT_AUTH_TOKEN_LIFETIME),
+          permissions: new Set(["create streams", "read stream data", "write stream data"]),
+        });
+        effect.approvalCallback(authToken);
+        effect.after().forEach(dispatch);
+        break;
+      }
+      case "pairing/server/reject": {
+        effect.approvalCallback("rejected");
+        effect.after().forEach(dispatch);
+        break;
+      }
+      case "pairing/server/close channel": {
+        effect.channel.close();
+        break;
+      }
+      case "pairing/client/request pairing": {
+        const opts: ClientChannelOpts = {
+          baseUrl: client.baseUrl,
+          channelId: effect.channelId,
+          onError: (error) =>
+            effect
+              .onChannelError({
+                key: crypto.randomUUID(),
+                timestamp: Temporal.Now.instant(),
+                error,
+              })
+              .forEach(dispatch),
+        };
+        const channel = await PairingClientChannel.open(opts);
+        effect.onReady(channel).forEach(dispatch);
+        const res = await channel.pair();
+        switch (res.type) {
+          case "accepted": {
+            effect.onAccepted(res.authToken).forEach(dispatch);
+            break;
+          }
+          case "rejected": {
+            effect.onRejected().forEach(dispatch);
+            break;
+          }
+          default:
+            res satisfies never;
+        }
+        channel.close();
+        break;
+      }
+      case "pairing/client/cancel pairing": {
+        effect.channel.close();
+        break;
+      }
+      case "navigate": {
+        navigate(effect.state);
         break;
       }
       default:

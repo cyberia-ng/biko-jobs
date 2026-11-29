@@ -1,35 +1,38 @@
 import { useContext, type ReactNode } from "react";
 import { AppContext } from "../context.ts";
-import { basicScreen, login } from "../navigation/state.ts";
+import { basicScreen } from "../navigation/state.ts";
+import { isLoading, isLoggedIn, getLoginType } from "../service-state/state.ts";
 
 export function Nav() {
   const { navigationState, navigate, state, dispatch } = useContext(AppContext);
-  const loading = state.outbox.length !== 0;
+  const loading = isLoading(state);
+  const loggedIn = isLoggedIn(state);
+  const loginType = getLoginType(state);
   return (
     <div className="shadow top-0 position-sticky bg-dark nav nav-pills d-flex flex-row flex-sm-column custom-nav align-items-center flex-nowrap">
       <NavItem
-        disabled={state.loginState.login.type === "not logged in"}
+        disabled={!loggedIn}
         active={navigationState.screen === "kanban"}
         onClick={() => navigate(basicScreen("kanban"))}
       >
         <i className="bi bi-layout-three-columns fs-1" />
       </NavItem>
       <NavItem
-        disabled={state.loginState.login.type === "not logged in"}
+        disabled={!loggedIn}
         active={navigationState.screen === "new job"}
         onClick={() => navigate(basicScreen("new job"))}
       >
         <i className="bi bi-plus-circle fs-1" />
       </NavItem>
       <NavItem
-        disabled={state.loginState.login?.type !== "master key"}
+        disabled={loginType !== "master key"}
         active={navigationState.screen === "archive"}
         onClick={() => navigate(basicScreen("archive"))}
       >
         <i className="bi bi-archive fs-1" />
       </NavItem>
       <NavItem
-        disabled={state.loginState?.login?.type !== "master key"}
+        disabled={loginType !== "master key"}
         active={navigationState.screen === "bulk actions"}
         onClick={() => navigate(basicScreen("bulk actions"))}
       >
@@ -45,7 +48,7 @@ export function Nav() {
           </div>
         </div>
       )}
-      <NavItem onClick={() => navigate(login(undefined))}>
+      <NavItem onClick={() => navigate(basicScreen("login"))}>
         <i className="bi bi-key fs-1" />
       </NavItem>
       <NavItem onClick={() => dispatch({ type: "refresh" })}>

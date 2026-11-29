@@ -46,25 +46,25 @@ describe("pairing", () => {
         return "rejected" as const;
       }
     };
-    let sharingError: Event | undefined = undefined;
+    let sharingError: unknown = undefined;
     serverChannel = await ServerChannel.open({
       baseUrl: `http://localhost:${port}`,
-      requestId: "some request",
+      channelId: "some request",
       approve,
-      onWebSocketError: (event) => {
-        sharingError = event;
+      onError: (error) => {
+        sharingError = error;
       },
     });
 
-    let receivingError: Event | undefined = undefined;
+    let receivingError: unknown = undefined;
     clientChannel = await ClientChannel.open({
       baseUrl: `http://localhost:${port}`,
-      requestId: "some request",
-      onWebSocketError: (event) => {
-        receivingError = event;
+      channelId: "some request",
+      onError: (error) => {
+        receivingError = error;
       },
     });
-    const [, receiveResult] = await Promise.all([serverChannel.pair(), clientChannel.pair()]);
+    const receiveResult = await clientChannel.pair();
     expect(sharingError).toBe(undefined);
     expect(receivingError).toBe(undefined);
     expect(receiveResult.type).not.toStrictEqual("rejected");
@@ -76,16 +76,16 @@ describe("pairing", () => {
   test("it handles rejection", async () => {
     serverChannel = await ServerChannel.open({
       baseUrl: `http://localhost:${port}`,
-      requestId: "some request",
+      channelId: "some request",
       approve: () => Promise.resolve("rejected"),
-      onWebSocketError: () => {},
+      onError: () => {},
     });
     clientChannel = await ClientChannel.open({
       baseUrl: `http://localhost:${port}`,
-      requestId: "some request",
-      onWebSocketError: () => {},
+      channelId: "some request",
+      onError: () => {},
     });
-    const [, receiveResult] = await Promise.all([serverChannel.pair(), clientChannel.pair()]);
+    const receiveResult = await clientChannel.pair();
     expect(receiveResult.type).toBe("rejected");
   });
 });

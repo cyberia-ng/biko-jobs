@@ -1,6 +1,7 @@
 import type { Effect } from "./effects.ts";
 import type { StreamAction } from "./persistent/action.ts";
 import type { LoginAction } from "./reducer/login.ts";
+import type { PairingAction } from "./reducer/pairing.ts";
 import type { ServiceAction } from "./reducer/service.ts";
 import type { BlobUUID, EventUUID, StreamName } from "./state.ts";
 
@@ -10,6 +11,7 @@ export type Action =
   | RefreshAction
   | ServiceAction
   | PhotoAction
+  | PairingAction
   | ErrorAction;
 type OutboxProcessed = { type: "outbox/effect processed"; key: string };
 type RefreshAction = { type: "refresh" };
@@ -35,6 +37,12 @@ type ErrorAction =
     }
   | {
       type: "error/handle event stream error";
+      key: string;
+      timestamp: Temporal.Instant;
+      error: unknown;
+    }
+  | {
+      type: "error/handle pairing channel error";
       key: string;
       timestamp: Temporal.Instant;
       error: unknown;

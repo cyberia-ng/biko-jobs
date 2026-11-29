@@ -11,10 +11,16 @@ import {
   initialState as initialPersistentState,
 } from "./persistent/state.ts";
 import type { StreamAction } from "./persistent/action.ts";
+import type {
+  ClientChannel as PairingClientChannel,
+  ServerChannel as PairingServerChannel,
+} from "@biko-jobs/api-client/pairing.ts";
 
 export type StreamName = string;
 export type BlobUUID = string;
 export type EventUUID = string;
+export type PairingClientFingerprint = string;
+export type PairingApprovalCallback = (approval: "rejected" | AuthToken) => void;
 export type State = {
   loginState: {
     masterKeys:
@@ -24,12 +30,14 @@ export type State = {
           savedPassword: string | undefined;
         }>;
     login:
-      | { type: "loading" }
+      | { type: "loading" } // TODO: what is this used for?
       | {
           type: "master key";
           masterKey: MasterKeyPair;
           cachedAuthToken: AuthToken;
+          pairingState: ServerPairingState;
         }
+      | { type: "client pairing"; channel: "loading" | PairingClientChannel }
       | { type: "ephemeral"; authToken: AuthToken }
       | { type: "not logged in" };
     eventStreamUnsubscribe?: () => void;
@@ -46,10 +54,21 @@ export type State = {
   errors: Array<{ key: string; timestamp: Temporal.Instant } & Error>;
 };
 
+export type ServerPairingState =
+  | { type: "not pairing" }
+  | { type: "pairing"; channel: "loading" | PairingServerChannel }
+  | {
+      type: "approving";
+      channel: PairingServerChannel;
+      clientFingerprint: PairingClientFingerprint;
+      approvalCallback: PairingApprovalCallback;
+    };
+
 export type Error =
   | { type: "effect error"; effect: Effect; error: unknown }
   | { type: "token refresh error"; error: unknown }
-  | { type: "event stream error"; error: unknown };
+  | { type: "event stream error"; error: unknown }
+  | { type: "pairing channel error"; error: unknown };
 
 export const initialState: State = {
   loginState: {
@@ -90,4 +109,18 @@ export function getAuthToken(state: State): AuthToken | undefined {
     case "ephemeral":
       return state.loginState.login.authToken;
   }
+}
+
+export function getLoginType(state: State): false | "ephemeral" | "master key" {
+  if (state.loginState.login.type === "master key") return "master key";
+  if (state.loginState.login.type === "ephemeral") return "ephemeral";
+  return false;
+}
+
+export function isLoggedIn(state: State) {
+  return getLoginType(state) !== false;
+}
+
+export function isLoading(state: State): boolean {
+  return state.outbox.length !== 0;
 }

@@ -4,6 +4,7 @@ import { isLoginAction, loginReducer, subscribeToEvents } from "./login.ts";
 import { isServiceAction, serviceReducer } from "./service.ts";
 import type { Action } from "../action.ts";
 import { create } from "mutative";
+import { isPairingAction, pairingReducer } from "./pairing.ts";
 
 export function reducer(state: State, action: Action): State {
   if (isLoginAction(action)) {
@@ -11,6 +12,9 @@ export function reducer(state: State, action: Action): State {
   }
   if (isServiceAction(action)) {
     return serviceReducer(state, action);
+  }
+  if (isPairingAction(action)) {
+    return pairingReducer(state, action);
   }
   return create(state, (draft) => {
     switch (action.type) {
@@ -69,6 +73,14 @@ export function reducer(state: State, action: Action): State {
       case "error/handle event stream error":
         draft.errors.push({
           type: "event stream error",
+          key: action.key,
+          timestamp: action.timestamp,
+          error: action.error,
+        });
+        break;
+      case "error/handle pairing channel error":
+        draft.errors.push({
+          type: "pairing channel error",
           key: action.key,
           timestamp: action.timestamp,
           error: action.error,

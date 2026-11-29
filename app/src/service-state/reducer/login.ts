@@ -53,6 +53,7 @@ export function loginReducer(state: State, action: LoginAction): State {
           type: "master key",
           masterKey: action.masterKey,
           cachedAuthToken: action.authToken,
+          pairingState: { type: "not pairing" },
         };
         draft.outbox.push(effect({ type: "login/clear ephemeral auth token" }));
         draft.outbox.push(effect(subscribeToEvents(draft.loginState.eventStreamUnsubscribe)));

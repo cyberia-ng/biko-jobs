@@ -46,27 +46,39 @@ export type SessionSharingError = { type: "websocket error"; event: Event };
 
 export type ServerChannelOpts = {
   baseUrl: string;
-  requestId: string;
+  channelId: string;
   approve: (clientFingerprint: string) => Promise<AuthToken | "rejected">;
-  onWebSocketError: (e: Event) => void;
+  onError: (e: unknown) => void;
 };
 export class ServerChannel {
-  private approve: ServerChannelOpts["approve"];
   private ws: WebSocket;
+  channelId: string;
 
-  private constructor(approve: ServerChannelOpts["approve"], ws: WebSocket) {
-    this.approve = approve;
+  private constructor(opts: ServerChannelOpts, ws: WebSocket) {
     this.ws = ws;
+    this.channelId = opts.channelId;
+    ws.onerror = (event) => opts.onError({ type: "websocket error", event });
+    ws.onmessage = (event: MessageEvent<Blob>) => {
+      this.handleMessage(event, opts.approve)
+        .then((messageResult) => {
+          if (messageResult === "done") {
+            ws.onmessage = null;
+            this.close();
+          }
+        })
+        .catch((e) => {
+          opts.onError({ type: "handler error", error: e });
+        });
+    };
   }
 
   static async open(opts: ServerChannelOpts): Promise<ServerChannel> {
-    const ws = new WebSocket(`${opts.baseUrl}/channel/share-${opts.requestId}`);
+    const ws = new WebSocket(`${opts.baseUrl}/channel/share-${opts.channelId}`);
     await new Promise<void>((resolve, reject) => {
       ws.onopen = () => resolve();
       ws.onerror = (event) => reject({ type: "websocket error", event });
     });
-    ws.onerror = opts.onWebSocketError;
-    return new ServerChannel(opts.approve, ws);
+    return new ServerChannel(opts, ws);
   }
 
   close() {
@@ -75,25 +87,10 @@ export class ServerChannel {
     this.ws.close();
   }
 
-  async pair() {
-    return new Promise<void>((resolve, reject) => {
-      this.ws.onmessage = (event: MessageEvent<Blob>) => {
-        this.handleMessage(event)
-          .then((messageResult) => {
-            if (messageResult === "done") {
-              this.ws.onmessage = null;
-              resolve();
-            }
-          })
-          .catch((e) => {
-            this.ws.onmessage = null;
-            reject(e);
-          });
-      };
-    });
-  }
-
-  private async handleMessage(event: MessageEvent<Blob>): Promise<"done" | "ignore"> {
+  private async handleMessage(
+    event: MessageEvent<Blob>,
+    approve: ServerChannelOpts["approve"],
+  ): Promise<"done" | "ignore"> {
     const data = await event.data.bytes();
     const msg = mpDecoder.decode(data) as Message;
     if (
@@ -114,7 +111,7 @@ export class ServerChannel {
       );
       return "ignore";
     }
-    const approved = await this.approve.call(null, clientKey.publicKey.fingerprint);
+    const approved = await approve.call(null, clientKey.publicKey.fingerprint);
     if (approved === "rejected") {
       this.ws.send(
         mpEncoder.encode({
@@ -145,8 +142,8 @@ export type ClientResult = { type: "accepted"; authToken: AuthToken } | { type: 
 
 export type ClientChannelOpts = {
   baseUrl: string;
-  requestId: string;
-  onWebSocketError: (e: Event) => void;
+  channelId: string;
+  onError: (e: unknown) => void;
 };
 export class ClientChannel {
   private ws: WebSocket;
@@ -161,12 +158,12 @@ export class ClientChannel {
 
   static async open(opts: ClientChannelOpts) {
     const keyPair = await PairingKeyPair.generate();
-    const ws = new WebSocket(`${opts.baseUrl}/channel/share-${opts.requestId}`);
+    const ws = new WebSocket(`${opts.baseUrl}/channel/share-${opts.channelId}`);
     await new Promise<void>((resolve, reject) => {
       ws.onopen = () => resolve();
       ws.onerror = (event) => reject(event);
     });
-    ws.onerror = opts.onWebSocketError;
+    ws.onerror = (event) => opts.onError({ type: "websocket error", event });
     return new ClientChannel(ws, keyPair);
   }
 

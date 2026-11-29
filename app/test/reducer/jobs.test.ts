@@ -8,7 +8,12 @@ import type {
   Stream,
   StreamEvent,
 } from "@biko-jobs/api-client";
-import type { BlobUUID, State, StreamName } from "../../src/service-state/state.ts";
+import {
+  isLoading,
+  type BlobUUID,
+  type State,
+  type StreamName,
+} from "../../src/service-state/state.ts";
 import { initialState as initialPersistentState } from "../../src/service-state/persistent/state.ts";
 import type { Effect, Effector } from "../../src/service-state/effects.ts";
 import { Store } from "../../src/service-state/store.ts";
@@ -72,6 +77,7 @@ const loggedInState: State = {
       type: "master key",
       masterKey: "fake master key pair" as any as MasterKeyPair,
       cachedAuthToken: "fake auth token" as any as AuthToken,
+      pairingState: { type: "not pairing" },
     },
   },
   serviceState: { persistent: initialPersistentState, streams: new Map(), pendingTasks: [] },
@@ -79,10 +85,10 @@ const loggedInState: State = {
   errors: [],
 };
 
-function outboxEmpty(store: Store): Promise<void> {
+function settled(store: Store): Promise<void> {
   return new Promise((res) => {
     const unsub = store.subscribe(() => {
-      if (store.getSnapshot().outbox.length === 0) {
+      if (!isLoading(store.getSnapshot())) {
         res();
         unsub();
       }
@@ -104,7 +110,7 @@ describe("job creation", () => {
   test("job creation works", async () => {
     const { store } = makeStore();
     store.dispatch({ type: "service/create stream", name: "some stream" });
-    await outboxEmpty(store);
+    await settled(store);
     expect(store.getSnapshot().serviceState.streams.has("some stream")).toBe(true);
   });
 
@@ -130,7 +136,7 @@ describe("job creation", () => {
       eventUUID: actionUUID,
       action: upsertAction,
     });
-    await outboxEmpty(store);
+    await settled(store);
     const job = store.getSnapshot().serviceState.persistent.jobs.get("some job");
     expect(job).toBeDefined();
     expect(job!.customerName).toBe("some customer");
@@ -145,7 +151,7 @@ describe("job edit", () => {
   test("photo submission works with existing stream", async () => {
     const { store, mockEffector } = makeStore();
     store.dispatch({ type: "service/create stream", name: "some job" });
-    await outboxEmpty(store);
+    await settled(store);
     const fakePhoto = Buffer.from([1, 2, 3]);
     const fakePhotoBlob = new Blob([fakePhoto]);
     const fullSizeUUID = crypto.randomUUID();
@@ -157,7 +163,7 @@ describe("job edit", () => {
       thumbnailUUID,
       blob: fakePhotoBlob,
     });
-    await outboxEmpty(store);
+    await settled(store);
     expect(mockEffector.blobs.get(fullSizeUUID)).toStrictEqual(new Uint8Array(fakePhoto));
     expect(mockEffector.blobs.get(thumbnailUUID)).toBeDefined();
   });
@@ -175,9 +181,9 @@ describe("job edit", () => {
       thumbnailUUID,
       blob: fakePhotoBlob,
     });
-    await outboxEmpty(store);
+    await settled(store);
     store.dispatch({ type: "service/create stream", name: "some job" });
-    await outboxEmpty(store);
+    await settled(store);
     expect(mockEffector.blobs.get(fullSizeUUID)).toStrictEqual(new Uint8Array(fakePhoto));
     expect(mockEffector.blobs.get(thumbnailUUID)).toBeDefined();
   });

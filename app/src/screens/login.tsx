@@ -1,13 +1,9 @@
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useContext, useState } from "react";
 import { AppContext } from "../context.ts";
-import { AuthToken, MasterKeyPair, MasterKeyPublic } from "@biko-jobs/api-client";
+import { MasterKeyPair, MasterKeyPublic } from "@biko-jobs/api-client";
 import { Page } from "../components/page.tsx";
 import { Spinner } from "../components/blob-loader.tsx";
-import {
-  ClientChannel as PairingClientChannel,
-  ServerChannel as PairingServerChannel,
-} from "@biko-jobs/api-client/pairing.ts";
-import { basicScreen, login as navigationLogin, serialize } from "../navigation/state.ts";
+import { clientPairing as navigationClientPairing, serialize } from "../navigation/state.ts";
 import { QRCodeSVG } from "qrcode.react";
 import {
   Modal,
@@ -19,18 +15,12 @@ import {
   ModalHeader,
   ModalTitle,
 } from "../components/modal.tsx";
-import { updateCanvas } from "jdenticon";
+import { isLoading, type ServerPairingState } from "../service-state/state.ts";
+import { Jdenticon } from "../components/jdenticon.tsx";
 
 export function Login() {
-  const { state, dispatch, navigationState, navigate } = useContext(AppContext);
+  const { state, dispatch } = useContext(AppContext);
   const { loginState } = state;
-  const [pairingState, setPairingState] = useState<
-    { masterKey: MasterKeyPair; requestId: string } | undefined
-  >(undefined);
-  const onPairingAccepted = useCallback((/*authToken: AuthToken*/) => {
-    // login({ type: "log in to ephemeral session", authToken });
-    navigate(basicScreen("new job"));
-  }, [navigate]);
   if (loginState.masterKeys === "not loaded") {
     return (
       <Page>
@@ -42,6 +32,7 @@ export function Login() {
     dispatch({ type: "login/begin password login flow", masterKey: key, password });
   }
   let connected: MasterKeyPair | "ephemeral" | undefined;
+  let pairingState: ServerPairingState | undefined = undefined;
   switch (loginState.login?.type) {
     case undefined:
     case "loading":
@@ -52,6 +43,7 @@ export function Login() {
       break;
     case "master key":
       connected = loginState.login.masterKey;
+      pairingState = loginState.login.pairingState;
       break;
   }
   const loading = loginState.login?.type === "loading";
@@ -73,28 +65,21 @@ export function Login() {
             type="button"
             className="btn btn-primary"
             onClick={() =>
-              setPairingState({ masterKey: connected, requestId: crypto.randomUUID() })
+              dispatch({ type: "pairing/server/begin pairing", channelId: crypto.randomUUID() })
             }
-            disabled={pairingState !== undefined}
+            disabled={isLoading(state)}
           >
             Pair new device
           </button>
           {pairingState !== undefined && (
             <PairingServerDisplay
-              key={pairingState.requestId}
-              masterKey={pairingState.masterKey}
-              requestId={pairingState.requestId}
-              onFinished={() => setPairingState(undefined)}
+              state={pairingState}
+              onCancel={() => dispatch({ type: "pairing/server/pairing canceled" })}
+              onApprove={() => dispatch({ type: "pairing/server/approve" })}
+              onReject={() => dispatch({ type: "pairing/server/reject" })}
             />
           )}
         </div>
-      )}
-      {navigationState.screen === "login" && navigationState.pairingRequestId !== undefined && (
-        <PairingClientDisplay
-          onCancel={() => navigate(navigationLogin(undefined))}
-          requestId={navigationState.pairingRequestId}
-          onAccepted={onPairingAccepted}
-        />
       )}
     </Page>
   );
@@ -257,76 +242,30 @@ export function Credentials({
 }
 
 function PairingServerDisplay({
-  masterKey,
-  requestId,
-  onFinished,
+  state,
+  onCancel,
+  onApprove,
+  onReject,
 }: {
-  masterKey: MasterKeyPair;
-  requestId: string;
-  onFinished: () => void;
+  state: ServerPairingState;
+  onCancel: () => void;
+  onApprove: () => void;
+  onReject: () => void;
 }) {
-  const [channel, setChannel] = useState<PairingServerChannel | undefined>(undefined);
-  type PairingState =
-    | {
-        type: "pairing";
-        clientFingerprint: string;
-        approve: (approve: boolean) => void;
-      }
-    | { type: "ready" }
-    | { type: "processing" };
-  const [pairingState, setPairingState] = useState<PairingState>({
-    type: "ready",
-  });
-
-  useEffect(() => {
-    PairingServerChannel.open({
-      baseUrl: "/api",
-      requestId,
-      approve: (fingerprint) =>
-        new Promise((res) => {
-          setPairingState({
-            type: "pairing",
-            clientFingerprint: fingerprint,
-            approve: (approve) => {
-              if (approve) {
-                setPairingState({ type: "processing" });
-                AuthToken.init({
-                  masterKey,
-                  expiry: Temporal.Now.instant().add(Temporal.Duration.from({ hours: 6 })),
-                  permissions: new Set(["create streams", "read stream data", "write stream data"]),
-                })
-                  .then((authToken) => res(authToken))
-                  .catch(console.error);
-              } else {
-                res("rejected");
-              }
-            },
-          });
-        }),
-      onWebSocketError: console.error,
-    })
-      .then((channel) => {
-        setChannel(channel);
-        return channel.pair();
-      })
-      .then(() => onFinished())
-      .catch(console.error);
-  }, [requestId, masterKey, onFinished]);
-  useEffect(() => () => channel?.close(), [channel]);
-  if (channel === undefined || pairingState.type === "processing") {
-    return (
-      <div className="text-center">
-        <Spinner />
-      </div>
-    );
-  }
-  switch (pairingState.type) {
-    case "ready": {
-      const hash = serialize(navigationLogin(requestId));
+  if (state.type === "not pairing") return <></>;
+  if (state.type === "pairing") {
+    if (state.channel === "loading") {
+      return (
+        <div className="text-center">
+          <Spinner />
+        </div>
+      );
+    } else {
+      const hash = serialize(navigationClientPairing(state.channel.channelId));
       const url = new URL(window.location.href);
       url.hash = hash;
       return (
-        <Modal onDismiss={() => onFinished()}>
+        <Modal onDismiss={() => onCancel()}>
           <ModalHeader>
             <ModalTitle>Pairing</ModalTitle>
             <ModalCloseButton />
@@ -352,134 +291,30 @@ function PairingServerDisplay({
         </Modal>
       );
     }
-    case "pairing":
-      return (
-        <Modal
-          onDismiss={() => pairingState.approve(false)}
-          onConfirm={() => pairingState.approve(true)}
-        >
-          <ModalHeader>
-            <ModalTitle>Pairing request</ModalTitle>
-          </ModalHeader>
-          <ModalBody>
-            <div className="fs-5 mb-2">
-              Check that this image matches the one on the device to be paired:
-            </div>
-            <Jdenticon
-              value={pairingState.clientFingerprint}
-              width={150}
-              height={150}
-              className="d-block mx-auto p-2 border rounded"
-            />
-          </ModalBody>
-          <ModalFooter>
-            <ModalConfirmButton className="btn btn-success fs-5">Approve</ModalConfirmButton>
-            <ModalDismissButton className="btn btn-secondary fs-5">Cancel</ModalDismissButton>
-          </ModalFooter>
-        </Modal>
-      );
-    default:
-      pairingState satisfies never;
   }
-}
-
-function PairingClientDisplay({
-  requestId,
-  onAccepted,
-  onCancel,
-}: {
-  requestId: string;
-  onAccepted: (authToken: AuthToken) => void;
-  onCancel: () => void;
-}) {
-  const [pairingClientChannel, setPairingClientChannel] = useState<
-    PairingClientChannel | undefined
-  >(undefined);
-  const [rejected, setRejected] = useState(false);
-  useEffect(() => {
-    PairingClientChannel.open({
-      baseUrl: "/api",
-      requestId,
-      onWebSocketError: console.error,
-    })
-      .then((channel) => {
-        setPairingClientChannel(channel);
-        return channel.pair();
-      })
-      .then((result) => {
-        switch (result.type) {
-          case "accepted":
-            onAccepted(result.authToken);
-            break;
-          case "rejected":
-            setRejected(true);
-        }
-      })
-      .catch(console.error);
-  }, [requestId, onAccepted]);
-  useEffect(() => () => pairingClientChannel?.close(), [pairingClientChannel]);
-
-  if (!rejected) {
+  if (state.type === "approving") {
     return (
-      <Modal onDismiss={() => onCancel()}>
+      <Modal onDismiss={() => onReject()} onConfirm={() => onApprove()}>
         <ModalHeader>
-          <ModalTitle>Pairing</ModalTitle>
-          <ModalCloseButton />
+          <ModalTitle>Pairing request</ModalTitle>
         </ModalHeader>
         <ModalBody>
-          <div className="mb-2 fs-5">The image on the approving device should match this one:</div>
-          <div>
-            {pairingClientChannel === undefined ? (
-              <div className="text-center">
-                <Spinner />
-              </div>
-            ) : (
-              <Jdenticon
-                value={pairingClientChannel.fingerprint}
-                width={150}
-                height={150}
-                className="d-block mx-auto p-2 rounded border"
-              />
-            )}
+          <div className="fs-5 mb-2">
+            Check that this image matches the one on the device to be paired:
           </div>
+          <Jdenticon
+            value={state.clientFingerprint}
+            width={150}
+            height={150}
+            className="d-block mx-auto p-2 border rounded"
+          />
         </ModalBody>
         <ModalFooter>
-          <ModalDismissButton className="btn btn-danger fs-5">Cancel pairing</ModalDismissButton>
-        </ModalFooter>
-      </Modal>
-    );
-  } else {
-    return (
-      <Modal onDismiss={() => onCancel()}>
-        <ModalHeader>
-          <ModalTitle>Pairing rejected</ModalTitle>
-          <ModalCloseButton />
-        </ModalHeader>
-        <ModalBody>
-          <div className="fs-5">The remote device rejected the pairing request.</div>
-        </ModalBody>
-        <ModalFooter>
-          <ModalDismissButton className="btn btn-primary fs-5">OK</ModalDismissButton>
+          <ModalConfirmButton className="btn btn-success fs-5">Approve</ModalConfirmButton>
+          <ModalDismissButton className="btn btn-secondary fs-5">Cancel</ModalDismissButton>
         </ModalFooter>
       </Modal>
     );
   }
-}
-
-function Jdenticon({
-  value,
-  className,
-  width,
-  height,
-}: {
-  value: string;
-  className?: string;
-  width?: number;
-  height?: number;
-}) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  useEffect(() => {
-    if (canvasRef.current !== null) updateCanvas(canvasRef.current, value);
-  }, [canvasRef, value]);
-  return <canvas ref={canvasRef} className={className} width={width} height={height} />;
+  return state satisfies never;
 }

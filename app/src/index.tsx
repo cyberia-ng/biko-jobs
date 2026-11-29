@@ -22,6 +22,7 @@ import { makeEffector } from "./service-state/effects.ts";
 import { useNavigation } from "./navigation/store.ts";
 import { BulkActions } from "./screens/bulk-actions.tsx";
 import { initialState } from "./service-state/state.ts";
+import { ClientPairing } from "./screens/client-pairing.tsx";
 
 window.onload = () => {
   if (import.meta.env.MODE !== "production") {
@@ -44,11 +45,11 @@ function App({ apiClient }: { apiClient: ApiClient }) {
 
   const serviceStore = useMemo(() => {
     return new ServiceStore(
-      makeEffector(apiClient),
+      makeEffector(apiClient, navigationStore.navigate.bind(navigationStore)),
       apiClient.getBlob.bind(apiClient),
       initialState,
     );
-  }, [apiClient]);
+  }, [apiClient, navigationStore]);
   const state = useSyncExternalStore(
     useCallback((cb) => serviceStore.subscribe(cb), [serviceStore]),
     useCallback(() => serviceStore.getSnapshot(), [serviceStore]),
@@ -57,10 +58,8 @@ function App({ apiClient }: { apiClient: ApiClient }) {
   if (import.meta.env.DEV) {
     useEffect(() => {
       if (state.loginState.login.type !== "not logged in") return;
-      if (navigationState.screen === "login" && navigationState.pairingRequestId !== undefined) {
-        return;
-      }
       if (state.loginState.masterKeys === "not loaded") return;
+      if (navigationState.screen === "client pairing") return;
       const masterKey = state.loginState.masterKeys.find((mk) => mk.key.name === "some name");
       if (masterKey === undefined) return;
       serviceStore.dispatch({
@@ -102,6 +101,9 @@ function App({ apiClient }: { apiClient: ApiClient }) {
       break;
     case "bulk actions":
       screen = <BulkActions />;
+      break;
+    case "client pairing":
+      screen = <ClientPairing channelId={navigationState.channelId} />;
       break;
     default:
       navigationState satisfies never;
