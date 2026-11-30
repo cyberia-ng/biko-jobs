@@ -100,9 +100,15 @@ function JobDetailInner({
               <h3>#{job.number}</h3>
             </div>
           </div>
-          {job.customerPhoneNumber !== "" && <div className="mb-1">{job.customerPhoneNumber}</div>}
+          {job.customerPhoneNumber !== "" && (
+            <div className="mb-1">
+              <i className="bi bi-telephone me-2"></i>
+              {job.customerPhoneNumber}
+            </div>
+          )}
           <div className="text-secondary">
-            {job.timestamps.creation.toLocaleString()} (<TimeAgo time={job.timestamps.creation} />)
+            <i className="bi bi-clock me-2"></i>
+            <TimeAgo time={job.timestamps.creation} /> ({job.timestamps.creation.toLocaleString()})
           </div>
           <hr />
           <Status job={job} onChange={onStatusChange} />
