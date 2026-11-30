@@ -19,18 +19,23 @@ import type { Effect, Effector } from "../../src/service-state/effects.ts";
 import { Store } from "../../src/service-state/store.ts";
 import type { StreamAction } from "../../src/service-state/persistent/action.ts";
 import type { Action } from "../../src/service-state/action.ts";
+import { reducer } from "../../src/service-state/reducer/index.ts";
+import { create } from "mutative";
 
 type IMockEffector = { effector: Effector };
 class MockEffector implements IMockEffector {
   streams: Map<StreamName, StreamEvent[]>;
   blobs: Map<BlobUUID, Bytes>;
+  effectLog: Array<Effect>;
   constructor() {
     this.streams = new Map();
     this.blobs = new Map();
+    this.effectLog = [];
   }
 
   async effector(effect: Effect, dispatch: (action: Action) => void) {
     await new Promise((res) => setTimeout(res, 0));
+    this.effectLog.push(effect);
     switch (effect.type) {
       case "service/create stream": {
         this.streams.set(effect.name, []);
@@ -186,5 +191,38 @@ describe("job edit", () => {
     await settled(store);
     expect(mockEffector.blobs.get(fullSizeUUID)).toStrictEqual(new Uint8Array(fakePhoto));
     expect(mockEffector.blobs.get(thumbnailUUID)).toBeDefined();
+  });
+
+  test("event is submitted only after jobs are uploaded", async () => {
+    const jobId = "some job";
+    const upsertAction: StreamAction = {
+      version: 3,
+      type: "job action",
+      timestamp: Temporal.Now.instant(),
+      jobAction: {
+        type: "upsert job",
+        customerName: "some customer",
+        customerPhoneNumber: "1",
+        description: "some description",
+        images: [],
+      },
+    };
+    let state = create(loggedInState, (draft) => {
+      draft.serviceState.streams.set(jobId, { name: jobId } as Stream);
+    });
+    state = reducer(state, {
+      type: "photo/process photo",
+      streamName: jobId,
+      fullSizeUUID: crypto.randomUUID(),
+      thumbnailUUID: crypto.randomUUID(),
+      blob: new Blob([Buffer.from([1, 2, 3])]),
+    });
+    state = reducer(state, {
+      type: "service/dispatch stream action",
+      streamName: jobId,
+      eventUUID: crypto.randomUUID(),
+      action: upsertAction,
+    });
+    expect(state.outbox.map((i) => i.effect.type)).not.toContain("service/post stream event");
   });
 });
