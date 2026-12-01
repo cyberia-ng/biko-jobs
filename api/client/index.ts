@@ -325,6 +325,10 @@ export class ApiClient {
             });
           }
           break;
+        case "blob": {
+          subscriber.onEvent({ type: "blob", uuid: socketEvent.uuid });
+          break;
+        }
         default:
           socketEvent satisfies never;
       }
@@ -588,7 +592,8 @@ export type SubscriptionEvent =
   | {
       type: "stream event";
       event: StreamEvent;
-    };
+    }
+  | { type: "blob"; uuid: string };
 
 export type StreamEvent<T = unknown> = {
   uuid: string;

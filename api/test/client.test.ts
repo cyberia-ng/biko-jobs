@@ -255,7 +255,7 @@ describe("api client", () => {
   });
 
   describe("websocket events", () => {
-    test("receives events", async () => {
+    test("receives stream events", async () => {
       const stream = await client.addStream(
         { name: crypto.randomUUID(), access: [masterKey.publicKey] },
         authToken,
@@ -294,6 +294,45 @@ describe("api client", () => {
         await eventCollectionP;
         expect(error).toBe(undefined);
         expect(collectedEvents).toStrictEqual(expectedEvents);
+      } finally {
+        (unsubscribe as (() => void) | undefined)?.();
+      }
+    });
+
+    test("receives blob events", async () => {
+      const stream = await client.addStream(
+        { name: crypto.randomUUID(), access: [masterKey.publicKey] },
+        authToken,
+      );
+      const blob: StreamBlob = { uuid: crypto.randomUUID(), data: new Uint8Array(), stream };
+      let receivedUUID: string | undefined = undefined;
+      let error: unknown = undefined;
+      let doneCollectingEvents: () => void;
+      const eventCollectionP = new Promise<void>((res) => {
+        doneCollectingEvents = res;
+      });
+      let unsubscribe: (() => void) | undefined = undefined;
+      try {
+        await new Promise<void>((res) => {
+          unsubscribe = client.subscribeEvents({
+            getStream: () => stream,
+            getMasterKey: () => masterKey,
+            onEvent: (event) => {
+              if (event.type !== "blob") return;
+              receivedUUID = event.uuid;
+              doneCollectingEvents();
+            },
+            onConnect: () => res(),
+            onError: (e) => {
+              error = e;
+              doneCollectingEvents();
+            },
+          });
+        });
+        await client.putBlob(blob, authToken);
+        await eventCollectionP;
+        expect(error).toBe(undefined);
+        expect(receivedUUID).toStrictEqual(blob.uuid);
       } finally {
         (unsubscribe as (() => void) | undefined)?.();
       }
