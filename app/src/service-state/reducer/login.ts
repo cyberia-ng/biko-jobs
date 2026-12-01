@@ -110,6 +110,9 @@ export function subscribeToEvents(existingUnsubscribe?: () => void): Effect {
             },
           ];
         }
+        case "blob":
+          // TODO: implement
+          return [];
       }
     },
     onError: ({ key, timestamp, error }) => [

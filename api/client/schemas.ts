@@ -51,6 +51,7 @@ export type StreamEvent = z.infer<typeof StreamEvent>;
 export const SocketEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("new stream"), stream: Stream }),
   z.object({ type: z.literal("stream event"), event: StreamEvent }),
+  z.object({ type: z.literal("blob"), uuid: z.uuidv4() }),
 ]);
 export type SocketEvent = z.infer<typeof SocketEvent>;
 

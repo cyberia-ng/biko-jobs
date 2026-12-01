@@ -161,6 +161,7 @@ export function addRoutes(
     (req, res, next) => {
       blobStore
         .put(req.params.uuid as string, req.body as Bytes)
+        .then(() => onEvent({ type: "blob", uuid: req.params.uuid as string }))
         .then(() => res.status(201).send())
         .catch((e) => {
           if (e === "already exists") res.status(409).send();
