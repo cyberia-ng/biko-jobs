@@ -271,24 +271,21 @@ describe("api client", () => {
       });
       let unsubscribe: (() => void) | undefined = undefined;
       try {
-        await new Promise<void>((res) => {
-          unsubscribe = client.subscribeEvents({
-            getStream: () => stream,
-            getMasterKey: () => masterKey,
-            onEvent: (event) => {
-              if (event.type !== "stream event") return;
-              collectedEvents.push(event.event);
-              if (collectedEvents.length === expectedEvents.length) {
-                doneCollectingEvents();
-              }
-            },
-            onOpen: () => res(),
-            onClose: () => {},
-            onError: (e) => {
-              error = e;
+        unsubscribe = client.subscribeEvents({
+          getStream: () => stream,
+          getMasterKey: () => masterKey,
+          onEvent: (event) => {
+            if (event.type !== "stream event") return;
+            collectedEvents.push(event.event);
+            if (collectedEvents.length === expectedEvents.length) {
               doneCollectingEvents();
-            },
-          });
+            }
+          },
+          onClose: () => {},
+          onError: (e) => {
+            error = e;
+            doneCollectingEvents();
+          },
         });
         await client.addEvent(event1, authToken);
         await client.addEvent(event2, authToken);
@@ -296,7 +293,7 @@ describe("api client", () => {
         expect(error).toBe(undefined);
         expect(collectedEvents).toStrictEqual(expectedEvents);
       } finally {
-        (unsubscribe as (() => void) | undefined)?.();
+        unsubscribe?.();
       }
     });
 
@@ -314,29 +311,26 @@ describe("api client", () => {
       });
       let unsubscribe: (() => void) | undefined = undefined;
       try {
-        await new Promise<void>((res) => {
-          unsubscribe = client.subscribeEvents({
-            getStream: () => stream,
-            getMasterKey: () => masterKey,
-            onEvent: (event) => {
-              if (event.type !== "blob") return;
-              receivedUUID = event.uuid;
-              doneCollectingEvents();
-            },
-            onOpen: () => res(),
-            onClose: () => {},
-            onError: (e) => {
-              error = e;
-              doneCollectingEvents();
-            },
-          });
+        unsubscribe = client.subscribeEvents({
+          getStream: () => stream,
+          getMasterKey: () => masterKey,
+          onEvent: (event) => {
+            if (event.type !== "blob") return;
+            receivedUUID = event.uuid;
+            doneCollectingEvents();
+          },
+          onClose: () => {},
+          onError: (e) => {
+            error = e;
+            doneCollectingEvents();
+          },
         });
         await client.putBlob(blob, authToken);
         await eventCollectionP;
         expect(error).toBe(undefined);
         expect(receivedUUID).toStrictEqual(blob.uuid);
       } finally {
-        (unsubscribe as (() => void) | undefined)?.();
+        unsubscribe?.();
       }
     });
   });

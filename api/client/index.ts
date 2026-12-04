@@ -106,7 +106,6 @@ async function apiFetch(
 export type WebSocketSubscriber = {
   getStream: (name: string) => Stream | undefined;
   getMasterKey: (uuid: string) => MasterKeyPair | undefined;
-  onOpen: () => void;
   onClose: () => void;
   onError: (error: unknown) => void;
   onEvent: (event: SubscriptionEvent) => void;
@@ -359,11 +358,6 @@ export class ApiClient {
       ws.onerror = (event: Event) => {
         for (const subscriber of this.subscribers) {
           subscriber.onError(new ClientError({ type: "websocket error", event }));
-        }
-      };
-      ws.onopen = () => {
-        for (const subscriber of this.subscribers) {
-          subscriber.onOpen();
         }
       };
       ws.onclose = () => {
