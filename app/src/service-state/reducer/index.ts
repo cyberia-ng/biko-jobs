@@ -76,7 +76,7 @@ export function reducer(state: State, action: Action): State {
         );
         break;
       }
-      case "error/handle effect error":
+      case "error/effect error":
         draft.errors.push({
           type: "effect error",
           key: action.key,
@@ -85,7 +85,7 @@ export function reducer(state: State, action: Action): State {
           error: action.error,
         });
         break;
-      case "error/handle event stream error":
+      case "error/event stream error":
         draft.errors.push({
           type: "event stream error",
           key: action.key,
@@ -93,12 +93,19 @@ export function reducer(state: State, action: Action): State {
           error: action.error,
         });
         break;
-      case "error/handle pairing channel error":
+      case "error/pairing channel error":
         draft.errors.push({
           type: "pairing channel error",
           key: action.key,
           timestamp: action.timestamp,
           error: action.error,
+        });
+        break;
+      case "error/event stream unexpectedly closed":
+        draft.errors.push({
+          type: "event stream unexpectedly closed",
+          key: action.key,
+          timestamp: action.timestamp,
         });
         break;
       case "error/dismiss error":

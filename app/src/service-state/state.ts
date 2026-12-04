@@ -68,7 +68,8 @@ export type Error =
   | { type: "effect error"; effect: Effect; error: unknown }
   | { type: "token refresh error"; error: unknown }
   | { type: "event stream error"; error: unknown }
-  | { type: "pairing channel error"; error: unknown };
+  | { type: "pairing channel error"; error: unknown }
+  | { type: "event stream unexpectedly closed" };
 
 export const initialState: State = {
   loginState: {

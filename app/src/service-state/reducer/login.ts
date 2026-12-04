@@ -117,7 +117,7 @@ export function subscribeToEvents(existingUnsubscribe?: () => void): Effect {
     },
     onError: ({ key, timestamp, error }) => [
       {
-        type: "error/handle event stream error",
+        type: "error/event stream error",
         key,
         timestamp,
         error,
