@@ -8,7 +8,7 @@ describe("navigation ser/de", () => {
 
   const arbNavigationState = fc.oneof(
     rec({
-      screen: fc.constantFrom("login", "archive", "bulk actions", "kanban", "new job"),
+      screen: fc.constantFrom("login", "archive", "bulk actions", "kanban", "new job", "errors"),
     }),
     rec({
       screen: fc.constant("job detail"),

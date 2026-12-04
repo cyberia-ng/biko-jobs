@@ -68,7 +68,10 @@ function pairingServerReducer(state: State, action: PairingServerAction): State 
             channelId: action.channelId,
             after: (channel) => [{ type: "pairing/server/channel open", channel }],
             onChannelError: ({ key, timestamp, error }) => [
-              { type: "error/pairing channel error", key, timestamp, error },
+              {
+                type: "error/register",
+                error: { type: "pairing channel error", uuid: key, timestamp, error },
+              },
             ],
             onPairingRequest: ({ fingerprint, approvalCallback }) => [
               { type: "pairing/server/pairing request", fingerprint, approvalCallback },
@@ -164,7 +167,10 @@ function pairingClientReducer(state: State, action: PairingClientAction): State 
             type: "pairing/client/request pairing",
             channelId: action.channelId,
             onChannelError: ({ key, timestamp, error }) => [
-              { type: "error/pairing channel error", key, timestamp, error },
+              {
+                type: "error/register",
+                error: { type: "pairing channel error", uuid: key, timestamp, error },
+              },
             ],
             onReady: (channel) => [{ type: "pairing/client/channel open", channel }],
             onAccepted: (authToken) => [{ type: "pairing/client/accepted", authToken }],

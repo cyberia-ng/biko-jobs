@@ -48,6 +48,12 @@ export function Nav() {
           </div>
         </div>
       )}
+      <NavItem
+        active={navigationState.screen === "errors"}
+        onClick={() => navigate(basicScreen("errors"))}
+      >
+        <i className="bi bi-exclamation-circle fs-1" />
+      </NavItem>
       <NavItem onClick={() => navigate(basicScreen("login"))}>
         <i className="bi bi-key fs-1" />
       </NavItem>
