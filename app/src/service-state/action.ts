@@ -29,24 +29,25 @@ type PhotoAction = {
 };
 type ErrorAction =
   | {
-      type: "error/handle effect error";
+      type: "error/effect error";
       key: string;
       timestamp: Temporal.Instant;
       effect: Effect;
       error: unknown;
     }
   | {
-      type: "error/handle event stream error";
+      type: "error/event stream error";
       key: string;
       timestamp: Temporal.Instant;
       error: unknown;
     }
   | {
-      type: "error/handle pairing channel error";
+      type: "error/pairing channel error";
       key: string;
       timestamp: Temporal.Instant;
       error: unknown;
     }
+  | { type: "error/event stream unexpectedly closed"; key: string; timestamp: Temporal.Instant }
   | { type: "error/dismiss error"; key: string };
 
 export function streamAction(streamName: StreamName, action: StreamAction): ServiceAction {
@@ -55,5 +56,23 @@ export function streamAction(streamName: StreamName, action: StreamAction): Serv
     streamName,
     eventUUID: crypto.randomUUID(),
     action,
+  };
+}
+
+export function effectError(effect: Effect, error: unknown): ErrorAction {
+  return {
+    type: "error/effect error",
+    key: crypto.randomUUID(),
+    timestamp: Temporal.Now.instant(),
+    effect,
+    error,
+  };
+}
+
+export function eventStreamUnexpectedlyClosed(): ErrorAction {
+  return {
+    type: "error/event stream unexpectedly closed",
+    key: crypto.randomUUID(),
+    timestamp: Temporal.Now.instant(),
   };
 }

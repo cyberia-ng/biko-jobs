@@ -11,7 +11,7 @@ import {
   type SubscriptionEvent,
   type WebSocketSubscriber,
 } from "@biko-jobs/api-client";
-import type { Action } from "./action.ts";
+import { effectError, eventStreamUnexpectedlyClosed, type Action } from "./action.ts";
 import type {
   BlobUUID,
   PairingApprovalCallback,
@@ -204,13 +204,11 @@ export function makeEffector(client: ApiClient, navigate: (s: NavigationState) =
                 return state.loginState.login.masterKey;
               } else return undefined;
             },
-            onConnect: () => {
+            onOpen: () => {
               isConnected = true;
               res();
             },
-            onEvent: (event) => {
-              effect.onEvent(event).forEach(dispatch);
-            },
+            onClose: () => dispatch(eventStreamUnexpectedlyClosed()),
             onError: (error) => {
               if (!isConnected) return rej(error);
               else {
@@ -218,6 +216,9 @@ export function makeEffector(client: ApiClient, navigate: (s: NavigationState) =
                   .onError({ key: crypto.randomUUID(), timestamp: Temporal.Now.instant(), error })
                   .forEach(dispatch);
               }
+            },
+            onEvent: (event) => {
+              effect.onEvent(event).forEach(dispatch);
             },
           };
           const unsubscribe = client.subscribeEvents(subscriber);
@@ -362,15 +363,7 @@ export function makeEffector(client: ApiClient, navigate: (s: NavigationState) =
     }
   };
   return (effect, dispatch, getSnapshot) =>
-    effector(effect, dispatch, getSnapshot).catch((error) =>
-      dispatch({
-        type: "error/handle effect error",
-        key: crypto.randomUUID(),
-        timestamp: Temporal.Now.instant(),
-        effect,
-        error,
-      }),
-    );
+    effector(effect, dispatch, getSnapshot).catch((error) => dispatch(effectError(effect, error)));
 }
 
 function generateAuthToken(masterKey: MasterKeyPair) {

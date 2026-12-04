@@ -282,7 +282,8 @@ describe("api client", () => {
                 doneCollectingEvents();
               }
             },
-            onConnect: () => res(),
+            onOpen: () => res(),
+            onClose: () => {},
             onError: (e) => {
               error = e;
               doneCollectingEvents();
@@ -322,7 +323,8 @@ describe("api client", () => {
               receivedUUID = event.uuid;
               doneCollectingEvents();
             },
-            onConnect: () => res(),
+            onOpen: () => res(),
+            onClose: () => {},
             onError: (e) => {
               error = e;
               doneCollectingEvents();

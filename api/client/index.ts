@@ -106,9 +106,10 @@ async function apiFetch(
 export type WebSocketSubscriber = {
   getStream: (name: string) => Stream | undefined;
   getMasterKey: (uuid: string) => MasterKeyPair | undefined;
-  onConnect: () => void;
-  onEvent: (event: SubscriptionEvent) => void;
+  onOpen: () => void;
+  onClose: () => void;
   onError: (error: unknown) => void;
+  onEvent: (event: SubscriptionEvent) => void;
 };
 
 export class ApiClient {
@@ -339,52 +340,47 @@ export class ApiClient {
     if (this.subscribers.size === 0) {
       if (this.ws === undefined || this.ws.readyState === WebSocket.CLOSED) {
         this.ws = undefined;
-        return Promise.resolve();
+        return;
       }
       const ws = this.ws;
       this.ws = undefined;
-      return new Promise<void>((res) => {
-        ws.onerror = null;
-        ws.onclose = () => res();
-        ws.close();
-      });
+      ws.close();
     } else {
       if (this.ws !== undefined && this.ws.readyState !== WebSocket.CLOSED) {
-        return Promise.resolve();
+        return;
       }
-      return new Promise<void>((res, rej) => {
-        const ws = new WebSocket(`${this.baseUrl}/events`);
-        ws.onmessage = (msgEvent: MessageEvent<Blob>) =>
-          this.eventsSocketMessageHandler(msgEvent).catch((error: unknown) => {
-            for (const subscriber of this.subscribers) {
-              subscriber.onError(error);
-            }
-          });
-        ws.onerror = rej;
-        ws.onopen = () => {
-          ws.onerror = (event: Event) => {
-            for (const subscriber of this.subscribers) {
-              subscriber.onError(new ClientError({ type: "websocket error", event }));
-            }
-          };
-          res();
-        };
-        this.ws = ws;
-      });
+      const ws = new WebSocket(`${this.baseUrl}/events`);
+      ws.onmessage = (msgEvent: MessageEvent<Blob>) =>
+        this.eventsSocketMessageHandler(msgEvent).catch((error: unknown) => {
+          for (const subscriber of this.subscribers) {
+            subscriber.onError(error);
+          }
+        });
+      ws.onerror = (event: Event) => {
+        for (const subscriber of this.subscribers) {
+          subscriber.onError(new ClientError({ type: "websocket error", event }));
+        }
+      };
+      ws.onopen = () => {
+        for (const subscriber of this.subscribers) {
+          subscriber.onOpen();
+        }
+      };
+      ws.onclose = () => {
+        for (const subscriber of this.subscribers) {
+          subscriber.onClose();
+        }
+      };
+      this.ws = ws;
     }
   }
 
   subscribeEvents(subscriber: WebSocketSubscriber): () => void {
-    (async () => {
-      this.subscribers.add(subscriber);
-      await this.syncSocketState();
-      subscriber.onConnect();
-    })().catch(subscriber.onError);
+    this.subscribers.add(subscriber);
+    this.syncSocketState();
     return () => {
-      (async () => {
-        this.subscribers.delete(subscriber);
-        await this.syncSocketState();
-      })().catch(subscriber.onError);
+      this.subscribers.delete(subscriber);
+      this.syncSocketState();
     };
   }
 }
