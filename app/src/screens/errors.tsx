@@ -20,13 +20,11 @@ function ErrorsInner({ outbox, errors }: { outbox: State["outbox"]; errors: Stat
   return (
     <>
       <h3>In-progress effects</h3>
-      <hr />
       {outbox.map(({ key, effect }) => (
         <Effect key={key} effect={effect} />
       ))}
       <hr />
       <h3>Errors</h3>
-      <hr />
       {errors.map((error) => (
         <ErrorDisplay error={error} key={error.uuid} />
       ))}
@@ -58,7 +56,13 @@ function Effect({ effect }: { effect: Effect }) {
       </a>
       {expanded && (
         <div className="fs-6 p-2 border-bottom border-start border-end rounded-bottom">
-          <pre>{inspect(effect, { breakLength: 20, maxCollectionLength: 8 } as any)}</pre>
+          <pre>
+            {inspect(effect, {
+              breakLength: 20,
+              maxCollectionLength: 8,
+              customInspect: true,
+            } as any)}
+          </pre>
         </div>
       )}
     </div>
@@ -94,9 +98,21 @@ function ErrorDisplay({ error }: { error: Error }) {
       </a>
       {expanded && (
         <div className="fs-6 p-2 border-bottom border-start border-end rounded-bottom">
-          <pre>{inspect(error, { breakLength: 20, maxCollectionLength: 8 } as any)}</pre>
+          <pre>
+            {inspect(error, {
+              breakLength: 20,
+              maxCollectionLength: 8,
+              customInspect: true,
+            } as any)}
+          </pre>
         </div>
       )}
     </div>
   );
 }
+
+Object.defineProperty(Temporal.Instant.prototype, "inspect", {
+  get: function (this: Temporal.Instant) {
+    return () => this.toLocaleString();
+  },
+});
