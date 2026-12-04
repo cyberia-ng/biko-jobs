@@ -191,39 +191,29 @@ export function makeEffector(client: ApiClient, navigate: (s: NavigationState) =
       }
       case "login/subscribe to events": {
         effect.existingUnsubscribe?.();
-        await new Promise<void>((res, rej) => {
-          let isConnected = false;
-          const subscriber: WebSocketSubscriber = {
-            getStream: (name) => getSnapshot().serviceState.streams.get(name),
-            getMasterKey: (uuid) => {
-              const state = getSnapshot();
-              if (
-                state.loginState.login.type === "master key" &&
-                state.loginState.login.masterKey.uuid === uuid
-              ) {
-                return state.loginState.login.masterKey;
-              } else return undefined;
-            },
-            onOpen: () => {
-              isConnected = true;
-              res();
-            },
-            onClose: () => dispatch(eventStreamUnexpectedlyClosed()),
-            onError: (error) => {
-              if (!isConnected) return rej(error);
-              else {
-                effect
-                  .onError({ key: crypto.randomUUID(), timestamp: Temporal.Now.instant(), error })
-                  .forEach(dispatch);
-              }
-            },
-            onEvent: (event) => {
-              effect.onEvent(event).forEach(dispatch);
-            },
-          };
-          const unsubscribe = client.subscribeEvents(subscriber);
-          dispatch({ type: "login/save event stream unsubscribe hook", unsubscribe });
-        });
+        const subscriber: WebSocketSubscriber = {
+          getStream: (name) => getSnapshot().serviceState.streams.get(name),
+          getMasterKey: (uuid) => {
+            const state = getSnapshot();
+            if (
+              state.loginState.login.type === "master key" &&
+              state.loginState.login.masterKey.uuid === uuid
+            ) {
+              return state.loginState.login.masterKey;
+            } else return undefined;
+          },
+          onClose: () => dispatch(eventStreamUnexpectedlyClosed()),
+          onError: (error) => {
+            effect
+              .onError({ key: crypto.randomUUID(), timestamp: Temporal.Now.instant(), error })
+              .forEach(dispatch);
+          },
+          onEvent: (event) => {
+            effect.onEvent(event).forEach(dispatch);
+          },
+        };
+        const unsubscribe = client.subscribeEvents(subscriber);
+        dispatch({ type: "login/save event stream unsubscribe hook", unsubscribe });
         break;
       }
       case "service/fetch events by master key": {
