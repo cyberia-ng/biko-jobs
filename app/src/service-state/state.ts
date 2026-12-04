@@ -51,7 +51,7 @@ export type State = {
     >;
   };
   outbox: Array<{ key: string; effect: Effect }>;
-  errors: Array<{ key: string; timestamp: Temporal.Instant } & Error>;
+  errors: Error[];
 };
 
 export type ServerPairingState =
@@ -64,12 +64,13 @@ export type ServerPairingState =
       approvalCallback: PairingApprovalCallback;
     };
 
-export type Error =
+export type Error = { uuid: string; timestamp: Temporal.Instant } & (
   | { type: "effect error"; effect: Effect; error: unknown }
   | { type: "token refresh error"; error: unknown }
   | { type: "event stream error"; error: unknown }
   | { type: "pairing channel error"; error: unknown }
-  | { type: "event stream unexpectedly closed" };
+  | { type: "event stream unexpectedly closed" }
+);
 
 export const initialState: State = {
   loginState: {

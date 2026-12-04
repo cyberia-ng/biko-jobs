@@ -3,7 +3,7 @@ import type { StreamAction } from "./persistent/action.ts";
 import type { LoginAction } from "./reducer/login.ts";
 import type { PairingAction } from "./reducer/pairing.ts";
 import type { ServiceAction } from "./reducer/service.ts";
-import type { BlobUUID, EventUUID, StreamName } from "./state.ts";
+import type { BlobUUID, Error, EventUUID, StreamName } from "./state.ts";
 
 export type Action =
   | OutboxProcessed
@@ -28,27 +28,8 @@ type PhotoAction = {
   blob: Blob;
 };
 type ErrorAction =
-  | {
-      type: "error/effect error";
-      key: string;
-      timestamp: Temporal.Instant;
-      effect: Effect;
-      error: unknown;
-    }
-  | {
-      type: "error/event stream error";
-      key: string;
-      timestamp: Temporal.Instant;
-      error: unknown;
-    }
-  | {
-      type: "error/pairing channel error";
-      key: string;
-      timestamp: Temporal.Instant;
-      error: unknown;
-    }
-  | { type: "error/event stream unexpectedly closed"; key: string; timestamp: Temporal.Instant }
-  | { type: "error/dismiss error"; key: string };
+  | { type: "error/register"; error: Error }
+  | { type: "error/dismiss error"; uuid: string };
 
 export function streamAction(streamName: StreamName, action: StreamAction): ServiceAction {
   return {
@@ -61,18 +42,24 @@ export function streamAction(streamName: StreamName, action: StreamAction): Serv
 
 export function effectError(effect: Effect, error: unknown): ErrorAction {
   return {
-    type: "error/effect error",
-    key: crypto.randomUUID(),
-    timestamp: Temporal.Now.instant(),
-    effect,
-    error,
+    type: "error/register",
+    error: {
+      type: "effect error",
+      uuid: crypto.randomUUID(),
+      timestamp: Temporal.Now.instant(),
+      effect,
+      error,
+    },
   };
 }
 
 export function eventStreamUnexpectedlyClosed(): ErrorAction {
   return {
-    type: "error/event stream unexpectedly closed",
-    key: crypto.randomUUID(),
-    timestamp: Temporal.Now.instant(),
+    type: "error/register",
+    error: {
+      type: "event stream unexpectedly closed",
+      uuid: crypto.randomUUID(),
+      timestamp: Temporal.Now.instant(),
+    },
   };
 }

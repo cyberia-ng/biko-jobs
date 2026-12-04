@@ -1,13 +1,13 @@
 export type State =
   | {
-      screen: "kanban" | "new job" | "archive" | "bulk actions" | "login";
+      screen: "kanban" | "new job" | "archive" | "bulk actions" | "login" | "errors";
     }
   | { screen: "job detail"; uuid: string }
   | { screen: "edit job"; uuid: string }
   | { screen: "client pairing"; channelId: string };
 
 export const basicScreen = (
-  screen: "kanban" | "new job" | "archive" | "bulk actions" | "login",
+  screen: "kanban" | "new job" | "archive" | "bulk actions" | "login" | "errors",
 ): State => ({
   screen,
 });
@@ -39,6 +39,8 @@ export function deserialize(hash: string): State | undefined {
       return basicScreen("bulk actions");
     case "login":
       return basicScreen("login");
+    case "errors":
+      return basicScreen("errors");
     case "job-detail": {
       const uuid = components.shift();
       if (uuid === undefined) return undefined;
@@ -87,6 +89,9 @@ export function serialize(state: State): string {
       break;
     case "bulk actions":
       components.push("bulk-actions");
+      break;
+    case "errors":
+      components.push("errors");
       break;
     default:
       state satisfies never;

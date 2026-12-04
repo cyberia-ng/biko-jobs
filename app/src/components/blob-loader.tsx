@@ -2,9 +2,9 @@ import { useContext, useEffect, useState } from "react";
 import { AppContext } from "../context.ts";
 import { ImageNotFound } from "./image-not-found.tsx";
 
-export function Spinner() {
+export function Spinner({ small }: { small?: boolean }) {
   return (
-    <div className="spinner-border" role="status">
+    <div className={`spinner-border ${small ? "spinner-border-sm" : ""}`} role="status">
       <span className="visually-hidden">Loading...</span>
     </div>
   );

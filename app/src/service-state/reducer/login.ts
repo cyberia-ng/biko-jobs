@@ -117,10 +117,13 @@ export function subscribeToEvents(existingUnsubscribe?: () => void): Effect {
     },
     onError: ({ key, timestamp, error }) => [
       {
-        type: "error/event stream error",
-        key,
-        timestamp,
-        error,
+        type: "error/register",
+        error: {
+          type: "event stream error",
+          uuid: key,
+          timestamp,
+          error,
+        },
       },
     ],
   };

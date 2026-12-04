@@ -23,6 +23,7 @@ import { useNavigation } from "./navigation/store.ts";
 import { BulkActions } from "./screens/bulk-actions.tsx";
 import { initialState } from "./service-state/state.ts";
 import { ClientPairing } from "./screens/client-pairing.tsx";
+import { Errors } from "./screens/errors.tsx";
 
 window.onload = () => {
   if (import.meta.env.MODE !== "production") {
@@ -104,6 +105,9 @@ function App({ apiClient }: { apiClient: ApiClient }) {
       break;
     case "client pairing":
       screen = <ClientPairing channelId={navigationState.channelId} />;
+      break;
+    case "errors":
+      screen = <Errors />;
       break;
     default:
       navigationState satisfies never;
