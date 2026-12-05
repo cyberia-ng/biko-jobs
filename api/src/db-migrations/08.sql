@@ -1,3 +1,19 @@
+create table master_keys (
+  id integer primary key,
+  uuid text,
+  name text,
+  encryption_public_key blob,
+  encryption_private_key_encrypted blob,
+  signing_public_key blob,
+  signing_private_key_encrypted blob,
+  password_hash blob,
+  password_hardness integer,
+  password_salt blob
+);
+create unique index master_keys_uuid on master_keys (uuid);
+create unique index master_keys_name on master_keys (name);
+create unique index master_keys_password_hash on master_keys (password_hash);
+
 create table streams (
   number integer primary key asc,
   name text unique
@@ -20,14 +36,3 @@ create table stream_events (
 );
 create unique index stream_events_uuid on stream_events (uuid);
 create index stream_events_stream on stream_events (stream);
-
-insert into streams (number, name)
-  select id, uuid from jobs;
-insert into stream_keys (id, stream, master_key, encrypted_stream_key)
-  select id, job, master_key, encrypted_job_key from job_keys;
-insert into stream_events (id, stream, uuid, data)
-  select id, job, uuid, data from job_events;
-
-drop table job_events;
-drop table job_keys;
-drop table jobs;
