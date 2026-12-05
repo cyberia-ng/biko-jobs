@@ -54,7 +54,10 @@ export function Nav() {
       >
         <i className="bi bi-exclamation-circle fs-1" />
       </NavItem>
-      <NavItem onClick={() => navigate(basicScreen("login"))}>
+      <NavItem
+        active={navigationState.screen === "login"}
+        onClick={() => navigate(basicScreen("login"))}
+      >
         <i className="bi bi-key fs-1" />
       </NavItem>
       <NavItem onClick={() => dispatch({ type: "refresh" })}>
