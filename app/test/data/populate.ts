@@ -12,6 +12,7 @@ import {
 import { fakerEN_GB as faker } from "@faker-js/faker";
 import { allStatuses, type StreamAction } from "../../src/service-state/persistent/action.ts";
 import sharp from "sharp";
+import { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 
 type Image = { fullSize: Buffer<ArrayBuffer>; thumbnail: Buffer<ArrayBuffer> };
 async function loadImages() {
@@ -118,11 +119,11 @@ function randomJobData(jobStream: Stream, allImages: Image[]) {
   return { blobs: images.flatMap((image) => [image.imageBlob, image.thumbnailBlob]), events };
 }
 
-async function main() {
+async function main(cryptoContext: CryptoContext) {
   const client = new ApiClient("http://localhost:3000");
   const mks = await client.listMasterKeys();
   const mkPublic = mks.find((mk) => mk.name === "some name")!;
-  const mkPassword = await MasterKeyPassword.init(mkPublic, "some password");
+  const mkPassword = await MasterKeyPassword.init(cryptoContext, mkPublic, "some password");
   const mk = await client.getMasterKeyPair(mkPassword);
   const authToken = await AuthToken.init({
     masterKey: mk,
@@ -145,4 +146,7 @@ async function main() {
   }
 }
 
-main().catch(console.error);
+const cryptoContext = new CryptoContext();
+main(cryptoContext)
+  .catch(console.error)
+  .finally(() => cryptoContext.close());

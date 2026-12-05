@@ -1,6 +1,6 @@
 import type { Bytes } from "@biko-jobs/api-client";
+import type { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 import { mpDecoder, mpEncoder } from "@biko-jobs/api-client/messagepack.ts";
-import { scryptAsync } from "@noble/hashes/scrypt.js";
 
 const textEncoder = new TextEncoder();
 
@@ -19,11 +19,11 @@ export class ScryptPassword {
     this.salt = salt;
   }
 
-  static async derive(password: string, salt: Salt, hardness: number) {
+  static async derive(context: CryptoContext, password: string, salt: Salt, hardness: number) {
     if (!Number.isSafeInteger(hardness) || hardness < 16 || hardness > 24) {
       throw new Error("hardness must be an integer in the range [16, 24]");
     }
-    const bytes = await scryptAsync(password, salt.data, { N: 2 ** hardness, r: 8, p: 1 });
+    const bytes = await context.workerManager.scrypt(password, salt, hardness);
     return new ScryptPassword(new Uint8Array(bytes), salt);
   }
 

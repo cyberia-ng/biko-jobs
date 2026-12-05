@@ -1,11 +1,14 @@
 import { MasterKeyPair } from "@biko-jobs/api-client";
 import { createApp } from "./app.ts";
+import { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 
 async function main() {
   const sqlitePath = process.env["SQLITE_PATH"];
+  const cryptoContext = new CryptoContext();
   let initialMasterKey: MasterKeyPair | undefined;
   if (sqlitePath === undefined) {
     initialMasterKey = await MasterKeyPair.generate(
+      cryptoContext,
       crypto.randomUUID(),
       "some name",
       "some password",
@@ -22,6 +25,7 @@ async function main() {
     console.log("Server is running on port 3000");
   });
   process.on("SIGINT", () => {
+    cryptoContext.close();
     server.close(() => {
       process.exit(0);
     });

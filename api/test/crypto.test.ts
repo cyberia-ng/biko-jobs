@@ -1,4 +1,5 @@
 import type { Bytes } from "@biko-jobs/api-client";
+import { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 import {
   AES_LENGTH,
   AESKey,
@@ -21,19 +22,21 @@ describe("crypto", () => {
   const plaintext: Plaintext = { type: "plaintext", data: utf8("hello world") };
   const toBeSigned = utf8("hello world");
 
+  const ctx = new CryptoContext();
+
   describe("scrypt", () => {
     test("produces same data on same input", async () => {
       const salt: Salt = { type: "salt", data: crypto.getRandomValues(new Uint8Array(16)) };
-      const scryptA = await ScryptPassword.derive("password", salt, 16);
+      const scryptA = await ScryptPassword.derive(ctx, "password", salt, 16);
       const hkdfA = await scryptA.hkdf("some context", 256);
-      const scryptB = await ScryptPassword.derive("password", salt, 16);
+      const scryptB = await ScryptPassword.derive(ctx, "password", salt, 16);
       const hkdfB = await scryptB.hkdf("some context", 256);
       expect(hkdfA).toStrictEqual(hkdfB);
     });
 
     test("hkdf has right length", async () => {
       const salt: Salt = { type: "salt", data: crypto.getRandomValues(new Uint8Array(16)) };
-      const scrypt = await ScryptPassword.derive("password", salt, 16);
+      const scrypt = await ScryptPassword.derive(ctx, "password", salt, 16);
       const hkdf = await scrypt.hkdf("some context", 256);
       expect(hkdf.data).toHaveLength(256 / 8);
     });
@@ -89,6 +92,7 @@ describe("crypto", () => {
 
     test("import/export private key", async () => {
       const password = await ScryptPassword.derive(
+        ctx,
         "password",
         {
           type: "salt",
@@ -130,6 +134,7 @@ describe("crypto", () => {
 
     test("import/export private key", async () => {
       const password = await ScryptPassword.derive(
+        ctx,
         "password",
         {
           type: "salt",

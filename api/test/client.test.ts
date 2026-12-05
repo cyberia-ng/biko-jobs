@@ -16,6 +16,7 @@ import { mpDecoder, mpEncoder } from "@biko-jobs/api-client/messagepack.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 
 describe("api client", () => {
   let masterKey: MasterKeyPair;
@@ -25,8 +26,14 @@ describe("api client", () => {
   let port: number;
   let blobDirectory: string;
 
+  const cryptoContext = new CryptoContext();
   beforeAll(async () => {
-    masterKey = await MasterKeyPair.generate(crypto.randomUUID(), "some name", "some password");
+    masterKey = await MasterKeyPair.generate(
+      cryptoContext,
+      crypto.randomUUID(),
+      "some name",
+      "some password",
+    );
   });
 
   beforeEach(async () => {
@@ -63,6 +70,7 @@ describe("api client", () => {
   describe("master keys", () => {
     test("add master key", async () => {
       const key = await MasterKeyPair.generate(
+        cryptoContext,
         crypto.randomUUID(),
         "some other name",
         "some password",
@@ -109,11 +117,13 @@ describe("api client", () => {
 
     test("add fails for duplicate name", async () => {
       const key1 = await MasterKeyPair.generate(
+        cryptoContext,
         crypto.randomUUID(),
         "duplicate name",
         "some password",
       );
       const key2 = await MasterKeyPair.generate(
+        cryptoContext,
         crypto.randomUUID(),
         "duplicate name",
         "some other password",
@@ -126,6 +136,7 @@ describe("api client", () => {
 
     test("adding fails for duplicate uuid", async () => {
       const key = await MasterKeyPair.generate(
+        cryptoContext,
         crypto.randomUUID(),
         "duplicate name",
         "some password",
@@ -169,6 +180,7 @@ describe("api client", () => {
 
     test("create fails without encryption by all known master keys", async () => {
       const otherMasterKey = await MasterKeyPair.generate(
+        cryptoContext,
         crypto.randomUUID(),
         "some other name",
         "some password",
@@ -340,6 +352,7 @@ describe("api client", () => {
       "add master key": [
         async (badAuthToken) => {
           const newMasterKey = await MasterKeyPair.generate(
+            cryptoContext,
             crypto.randomUUID(),
             "some other name",
             "some password",
@@ -400,6 +413,7 @@ describe("api client", () => {
 
     test("rejects bogus auth token", async () => {
       const unregisteredMasterKey = await MasterKeyPair.generate(
+        cryptoContext,
         crypto.randomUUID(),
         "unregistered",
         "password",

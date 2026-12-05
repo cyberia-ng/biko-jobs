@@ -3,6 +3,7 @@ import { stdin, stdout } from "node:process";
 import { Database, migrateDb } from "@biko-jobs/api/database.ts";
 import { DatabaseSync } from "node:sqlite";
 import { MasterKeyPair } from "@biko-jobs/api-client";
+import { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 
 async function main() {
   const dbFile = process.argv[2];
@@ -11,6 +12,7 @@ async function main() {
     process.exit(1);
   }
 
+  const cryptoContext = new CryptoContext();
   const dbRaw = new DatabaseSync(dbFile);
   await migrateDb(dbRaw, {});
   dbRaw.close();
@@ -20,6 +22,7 @@ async function main() {
     const masterKeyName = await rl.question("New master key name: ");
     const masterKeyPassword = await rl.question("New master key password: ");
     const mkPair = await MasterKeyPair.generate(
+      cryptoContext,
       crypto.randomUUID(),
       masterKeyName,
       masterKeyPassword,

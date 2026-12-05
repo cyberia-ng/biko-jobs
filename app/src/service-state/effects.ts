@@ -27,6 +27,7 @@ import {
   type ServerChannelOpts,
 } from "@biko-jobs/api-client/pairing.ts";
 import { type State as NavigationState } from "../navigation/state.ts";
+import type { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 
 const AUTH_TOKEN_LIFETIME = Temporal.Duration.from({ minutes: 5 });
 const AUTH_TOKEN_REFRESH_INTERVAL = Temporal.Duration.from({
@@ -142,7 +143,11 @@ export type Effector = (
   dispatch: (action: Action) => void,
   getSnapshot: () => State,
 ) => Promise<void>;
-export function makeEffector(client: ApiClient, navigate: (s: NavigationState) => void): Effector {
+export function makeEffector(
+  cryptoContext: CryptoContext,
+  client: ApiClient,
+  navigate: (s: NavigationState) => void,
+): Effector {
   const effector: Effector = async (effect, dispatch, getSnapshot) => {
     switch (effect.type) {
       case "login/fetch master public keys": {
@@ -170,10 +175,11 @@ export function makeEffector(client: ApiClient, navigate: (s: NavigationState) =
         break;
       }
       case "login/perform password login": {
-        // scrypt happens synchronously, so use setTimeout to make sure we
-        // render new state before computing scrypt hash
-        await new Promise((res) => setTimeout(res, 0));
-        const mkPassword = await MasterKeyPassword.init(effect.masterKey, effect.password);
+        const mkPassword = await MasterKeyPassword.init(
+          cryptoContext,
+          effect.masterKey,
+          effect.password,
+        );
         const masterKey = await client.getMasterKeyPair(mkPassword);
         const authToken = await generateAuthToken(masterKey);
         window.localStorage.setItem(`saved password/${masterKey.uuid}`, effect.password);

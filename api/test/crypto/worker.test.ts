@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 
 describe("crypto worker", () => {
   test("ping", async () => {
-    const manager = new CryptoWorkerManager({ onError: console.error });
+    const manager = new CryptoWorkerManager();
     await expect(manager.ping()).resolves.not.toThrow();
   });
 });

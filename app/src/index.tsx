@@ -24,6 +24,7 @@ import { BulkActions } from "./screens/bulk-actions.tsx";
 import { initialState } from "./service-state/state.ts";
 import { ClientPairing } from "./screens/client-pairing.tsx";
 import { Errors } from "./screens/errors.tsx";
+import { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 
 window.onload = () => {
   if (import.meta.env.MODE !== "production") {
@@ -34,23 +35,24 @@ window.onload = () => {
     }
   }
   const apiClient = new ApiClient("/api");
+  const cryptoContext = new CryptoContext();
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
-      <App apiClient={apiClient} />
+      <App apiClient={apiClient} cryptoContext={cryptoContext} />
     </StrictMode>,
   );
 };
 
-function App({ apiClient }: { apiClient: ApiClient }) {
+function App({ apiClient, cryptoContext }: { apiClient: ApiClient; cryptoContext: CryptoContext }) {
   const [navigationState, navigationStore] = useNavigation();
 
   const serviceStore = useMemo(() => {
     return new ServiceStore(
-      makeEffector(apiClient, navigationStore.navigate.bind(navigationStore)),
+      makeEffector(cryptoContext, apiClient, navigationStore.navigate.bind(navigationStore)),
       apiClient.getBlob.bind(apiClient),
       initialState,
     );
-  }, [apiClient, navigationStore]);
+  }, [cryptoContext, apiClient, navigationStore]);
   const state = useSyncExternalStore(
     useCallback((cb) => serviceStore.subscribe(cb), [serviceStore]),
     useCallback(() => serviceStore.getSnapshot(), [serviceStore]),

@@ -1,3 +1,4 @@
+import type { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 import {
   AESKey,
   Ed25519PrivateKey,
@@ -389,8 +390,9 @@ export class MasterKeyPassword {
     this.hash = opts.hash;
   }
 
-  static async init(publicKey: MasterKeyPublic, password: string) {
+  static async init(context: CryptoContext, publicKey: MasterKeyPublic, password: string) {
     const scryptPassword = await ScryptPassword.derive(
+      context,
       password,
       publicKey.passwordSalt,
       publicKey.passwordHardness,
@@ -465,7 +467,13 @@ export class MasterKeyPair {
     return this.publicKey.name;
   }
 
-  static async generate(uuid: string, name: string, password: string, hardness: number = 16) {
+  static async generate(
+    context: CryptoContext,
+    uuid: string,
+    name: string,
+    password: string,
+    hardness: number = 16,
+  ) {
     const salt: Salt = { type: "salt", data: crypto.getRandomValues(new Uint8Array(16)) };
     const encryptionKeyPair = await generateX25519KeyPair();
     const signingKeyPair = await generateEd25519KeyPair();
@@ -477,7 +485,7 @@ export class MasterKeyPair {
       encryptionKey: encryptionKeyPair.publicKey,
       signingKey: signingKeyPair.publicKey,
     });
-    const mkPassword = await MasterKeyPassword.init(publicKey, password);
+    const mkPassword = await MasterKeyPassword.init(context, publicKey, password);
     return new MasterKeyPair({
       publicKey,
       encryptionKeyPrivate: encryptionKeyPair.privateKey,
