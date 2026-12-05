@@ -2,7 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import type { Database } from "./database.ts";
 import { AuthToken, Permission } from "@biko-jobs/api-client/schemas.ts";
 import { mpDecoder, mpEncoder } from "@biko-jobs/api-client/messagepack.ts";
-import { Ed25519PublicKey } from "@biko-jobs/api-client/crypto.ts";
+import { Ed25519PublicKey } from "@biko-jobs/api-client/crypto/index.ts";
 
 export function verifier(db: Database, permission: Permission) {
   return (req: Request, res: Response, next: NextFunction) => {

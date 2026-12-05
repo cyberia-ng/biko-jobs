@@ -11,7 +11,7 @@ import {
   X25519PublicKey,
   type Plaintext,
   type Salt,
-} from "@biko-jobs/api-client/crypto.ts";
+} from "@biko-jobs/api-client/crypto/index.ts";
 import { describe, expect, test } from "vitest";
 
 describe("crypto", () => {

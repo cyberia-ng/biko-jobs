@@ -8,7 +8,7 @@ import {
   X25519PrivateKey,
   X25519PublicKey,
   type Salt,
-} from "@biko-jobs/api-client/crypto.ts";
+} from "@biko-jobs/api-client/crypto/index.ts";
 import { mpDecoder, mpEncoder } from "@biko-jobs/api-client/messagepack.ts";
 import type { Bytes } from "@biko-jobs/api-client/schemas.ts";
 import * as schemas from "@biko-jobs/api-client/schemas.ts";

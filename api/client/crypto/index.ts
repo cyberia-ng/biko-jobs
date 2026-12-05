@@ -13,7 +13,7 @@ export const AES_LENGTH = 256;
 export type Salt = { type: "salt"; data: Bytes };
 export class ScryptPassword {
   private derived: Bytes;
-  salt: Salt;
+  private salt: Salt;
   private constructor(derived: Bytes, salt: Salt) {
     this.derived = derived;
     this.salt = salt;
@@ -124,7 +124,7 @@ export class VerificationError extends Error {
 }
 
 export class Ed25519PublicKey {
-  key: CryptoKey;
+  private key: CryptoKey;
   constructor(key: CryptoKey) {
     this.key = key;
   }
@@ -164,7 +164,7 @@ export type SignedData = {
 };
 
 export class Ed25519PrivateKey {
-  key: CryptoKey;
+  private key: CryptoKey;
   constructor(key: CryptoKey) {
     this.key = key;
   }

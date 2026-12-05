@@ -4,7 +4,7 @@ import {
   generateX25519KeyPair,
   X25519PrivateKey,
   X25519PublicKey,
-} from "@biko-jobs/api-client/crypto.ts";
+} from "@biko-jobs/api-client/crypto/index.ts";
 
 export class PairingPublicKey {
   publicKey: X25519PublicKey;
