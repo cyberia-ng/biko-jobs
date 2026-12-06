@@ -25,9 +25,10 @@ describe("api client", () => {
   let listener: Server;
   let port: number;
   let blobDirectory: string;
+  let cryptoContext: CryptoContext;
 
-  const cryptoContext = new CryptoContext();
   beforeAll(async () => {
+    cryptoContext = await CryptoContext.node();
     masterKey = await MasterKeyPair.generate(
       cryptoContext,
       crypto.randomUUID(),

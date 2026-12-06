@@ -119,34 +119,36 @@ function randomJobData(jobStream: Stream, allImages: Image[]) {
   return { blobs: images.flatMap((image) => [image.imageBlob, image.thumbnailBlob]), events };
 }
 
-async function main(cryptoContext: CryptoContext) {
-  const client = new ApiClient("http://localhost:3000");
-  const mks = await client.listMasterKeys();
-  const mkPublic = mks.find((mk) => mk.name === "some name")!;
-  const mkPassword = await MasterKeyPassword.init(cryptoContext, mkPublic, "some password");
-  const mk = await client.getMasterKeyPair(mkPassword);
-  const authToken = await AuthToken.init({
-    masterKey: mk,
-    expiry: Temporal.Now.instant().add(Temporal.Duration.from({ hours: 1 })),
-    permissions: new Set(["create streams", "write stream data"]),
-  });
-  const streamNames = faker.helpers.multiple(() => crypto.randomUUID(), {
-    count: { min: 5, max: 20 },
-  });
-  const streams = await Promise.all(
-    streamNames.map((name) => client.addStream({ name, access: [mk.publicKey] }, authToken)),
-  );
-  const allImages = await loadImages();
-  for (const stream of streams) {
-    const { blobs, events } = randomJobData(stream, allImages);
-    await Promise.all(blobs.map((blob) => client.putBlob(blob, authToken)));
-    for (const event of events) {
-      await client.addEvent(event, authToken);
+async function main() {
+  const cryptoContext = await CryptoContext.node();
+  try {
+    const client = new ApiClient("http://localhost:3000");
+    const mks = await client.listMasterKeys();
+    const mkPublic = mks.find((mk) => mk.name === "some name")!;
+    const mkPassword = await MasterKeyPassword.init(cryptoContext, mkPublic, "some password");
+    const mk = await client.getMasterKeyPair(mkPassword);
+    const authToken = await AuthToken.init({
+      masterKey: mk,
+      expiry: Temporal.Now.instant().add(Temporal.Duration.from({ hours: 1 })),
+      permissions: new Set(["create streams", "write stream data"]),
+    });
+    const streamNames = faker.helpers.multiple(() => crypto.randomUUID(), {
+      count: { min: 5, max: 20 },
+    });
+    const streams = await Promise.all(
+      streamNames.map((name) => client.addStream({ name, access: [mk.publicKey] }, authToken)),
+    );
+    const allImages = await loadImages();
+    for (const stream of streams) {
+      const { blobs, events } = randomJobData(stream, allImages);
+      await Promise.all(blobs.map((blob) => client.putBlob(blob, authToken)));
+      for (const event of events) {
+        await client.addEvent(event, authToken);
+      }
     }
+  } finally {
+    cryptoContext.close();
   }
 }
 
-const cryptoContext = new CryptoContext();
-main(cryptoContext)
-  .catch(console.error)
-  .finally(() => cryptoContext.close());
+main().catch(console.error);

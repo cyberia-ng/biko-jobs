@@ -11,9 +11,23 @@ export class CryptoContext {
   private worker: IWorkerThread<RPCMessage<CryptoRPCRequest>, RPCMessage<CryptoRPCResponse>>;
   private rpcManager: RPCManager<CryptoRPCRequest, CryptoRPCResponse>;
 
-  constructor() {
-    this.worker = new CryptoWebWorker();
+  private constructor(
+    worker: IWorkerThread<RPCMessage<CryptoRPCRequest>, RPCMessage<CryptoRPCResponse>>,
+  ) {
+    this.worker = worker;
     this.rpcManager = new RPCManager(this.worker);
+  }
+
+  static web() {
+    const worker = new CryptoWebWorker();
+    return new CryptoContext(worker);
+  }
+
+  static async node() {
+    const { CryptoNodeWorker } =
+      await import("@biko-jobs/api-client/crypto/worker/node/manager.ts");
+    const worker = new CryptoNodeWorker();
+    return new CryptoContext(worker);
   }
 
   close() {

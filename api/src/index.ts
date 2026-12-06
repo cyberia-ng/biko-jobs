@@ -4,7 +4,7 @@ import { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 
 async function main() {
   const sqlitePath = process.env["SQLITE_PATH"];
-  const cryptoContext = new CryptoContext();
+  const cryptoContext = await CryptoContext.node();
   let initialMasterKey: MasterKeyPair | undefined;
   if (sqlitePath === undefined) {
     initialMasterKey = await MasterKeyPair.generate(

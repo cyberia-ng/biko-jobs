@@ -12,7 +12,7 @@ async function main() {
     process.exit(1);
   }
 
-  const cryptoContext = new CryptoContext();
+  const cryptoContext = await CryptoContext.node();
   const dbRaw = new DatabaseSync(dbFile);
   await migrateDb(dbRaw, {});
   dbRaw.close();

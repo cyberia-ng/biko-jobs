@@ -16,7 +16,7 @@ import {
   type Plaintext,
   type Salt,
 } from "@biko-jobs/api-client/crypto/index.ts";
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 
 describe("crypto", () => {
   function utf8(s: string): Bytes {
@@ -25,7 +25,10 @@ describe("crypto", () => {
   const plaintext: Plaintext = { type: "plaintext", data: utf8("hello world") };
   const toBeSigned = utf8("hello world");
 
-  const ctx = new CryptoContext();
+  let ctx: CryptoContext;
+  beforeAll(async () => {
+    ctx = await CryptoContext.node();
+  });
 
   describe("scrypt", () => {
     test("produces same data on same input", async () => {

@@ -9,9 +9,9 @@ export class CryptoWebWorker implements IWorkerThread<
   RPCMessage<CryptoRPCRequest>,
   RPCMessage<CryptoRPCResponse>
 > {
-  private worker: Worker;
   onmessage: ((msg: RPCMessage<CryptoRPCResponse>) => void) | undefined;
   onerror: ((error: unknown) => void) | undefined;
+  private worker: Worker;
 
   constructor() {
     this.worker = this.startWorker();

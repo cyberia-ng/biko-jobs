@@ -35,7 +35,7 @@ window.onload = () => {
     }
   }
   const apiClient = new ApiClient("/api");
-  const cryptoContext = new CryptoContext();
+  const cryptoContext = CryptoContext.web();
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <App apiClient={apiClient} cryptoContext={cryptoContext} />
