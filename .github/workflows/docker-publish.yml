@@ -3,8 +3,9 @@ name: Build and Push Docker Images
 on:
   push:
     branches:
-      - production
-      - staging
+      - main
+    tags:
+      - "*"
 
 jobs:
   build-and-push:
@@ -12,6 +13,12 @@ jobs:
     permissions:
       contents: read
       packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - app
+          - api
 
     steps:
       - name: Checkout repository
@@ -27,24 +34,20 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Build and push App image
+      - name: Extract image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}/${{ matrix.service }}
+          tags: |
+            type=sha,format=long
+            type=raw,value=${{ github.ref_name }},enable=${{ github.ref_type == 'tag' }}
+
+      - name: Build and push image
         uses: docker/build-push-action@v7
         with:
           push: true
           context: .
-          file: ./Dockerfile.app
-          build-args: BUILD_MODE=${{ github.ref_name }}
-          tags: |
-            ghcr.io/${{ github.repository }}/app:${{ github.ref_name }}
-            ghcr.io/${{ github.repository }}/app:${{ github.sha }}
-
-      - name: Build and push API image
-        uses: docker/build-push-action@v5
-        with:
-          push: true
-          context: .
-          file: ./Dockerfile.api
-          build-args: BUILD_MODE=${{ github.ref_name }}
-          tags: |
-            ghcr.io/${{ github.repository }}/api:${{ github.ref_name }}
-            ghcr.io/${{ github.repository }}/api:${{ github.sha }}
+          file: ./Dockerfile.${{ matrix.service }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
