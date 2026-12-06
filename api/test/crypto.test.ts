@@ -16,7 +16,6 @@ import {
   type Plaintext,
   type Salt,
 } from "@biko-jobs/api-client/crypto/index.ts";
-import { CryptoWorkerManager } from "@biko-jobs/api-client/crypto/manager.ts";
 import { describe, expect, test } from "vitest";
 
 describe("crypto", () => {
@@ -204,12 +203,5 @@ describe("crypto", () => {
         ),
       ).toStrictEqual(plaintext);
     });
-  });
-});
-
-describe("crypto worker", () => {
-  test("ping", async () => {
-    const manager = new CryptoWorkerManager();
-    await expect(manager.ping()).resolves.not.toThrow();
   });
 });

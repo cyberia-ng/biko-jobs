@@ -1,21 +1,12 @@
 import type {
-  ClientMessage,
-  RPCMessage,
-  ServerMessage,
-} from "@biko-jobs/api-client/crypto/rpc-types.ts";
+  CryptoRPCRequest,
+  CryptoRPCResponse,
+} from "@biko-jobs/api-client/crypto/worker/messages.ts";
 import { scrypt } from "@noble/hashes/scrypt";
 import { ml_kem1024_p384 } from "@noble/post-quantum/hybrid.js";
 
-self.onmessage = (evt: MessageEvent<RPCMessage<ServerMessage>>) => {
-  const { message, requestId } = evt.data;
-  const response = request(message);
-  self.postMessage({ requestId, message: response });
-};
-
-function request(msg: ServerMessage): ClientMessage {
+export function processRequest(msg: CryptoRPCRequest): CryptoRPCResponse {
   switch (msg.type) {
-    case "ping":
-      return { type: "pong" };
     case "scrypt": {
       const derived = new Uint8Array(
         scrypt(msg.password, msg.salt, { N: 2 ** msg.hardness, r: 8, p: 1 }),

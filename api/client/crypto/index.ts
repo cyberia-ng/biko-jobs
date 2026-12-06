@@ -23,7 +23,7 @@ export class ScryptPassword {
     if (!Number.isSafeInteger(hardness) || hardness < 16 || hardness > 24) {
       throw new Error("hardness must be an integer in the range [16, 24]");
     }
-    const bytes = await context.workerManager.scrypt(password, salt, hardness);
+    const bytes = await context.scrypt(password, salt.data, hardness);
     return new ScryptPassword(new Uint8Array(bytes), salt);
   }
 
@@ -352,7 +352,7 @@ export class MLKEM1024P384PublicKey {
   }
 
   async encrypt(ctx: CryptoContext, pt: Plaintext, messageContext: string): Promise<Ciphertext> {
-    const { encapsulatedKey, sharedSecret } = await ctx.workerManager.mlkem1024p384Encaps(this.key);
+    const { encapsulatedKey, sharedSecret } = await ctx.mlkem1024p384Encaps(this.key);
     const hkdfKey = await crypto.subtle.importKey("raw", sharedSecret, "HKDF", false, [
       "deriveBits",
     ]);
@@ -389,7 +389,7 @@ export class MLKEM1024P384PrivateKey {
 
   async decrypt(ctx: CryptoContext, ct: Ciphertext, messageContext: string): Promise<Plaintext> {
     const [encapsulatedKey, salt, encrypted] = mpDecoder.decode(ct.data) as [Bytes, Bytes, Bytes];
-    const { sharedSecret } = await ctx.workerManager.mlkem1024p384Decaps(this.key, encapsulatedKey);
+    const { sharedSecret } = await ctx.mlkem1024p384Decaps(this.key, encapsulatedKey);
     const hkdfKey = await crypto.subtle.importKey("raw", sharedSecret, "HKDF", false, [
       "deriveBits",
     ]);
@@ -431,7 +431,7 @@ export class MLKEM1024P384PrivateKey {
 
 export async function generateMLKEM1024P384KeyPair(ctx: CryptoContext) {
   const { publicKey: publicKeyBytes, privateKey: privateKeyBytes } =
-    await ctx.workerManager.mlkem1024p384Keygen();
+    await ctx.mlkem1024p384Keygen();
   const publicKey = new MLKEM1024P384PublicKey(publicKeyBytes);
   const privateKey = new MLKEM1024P384PrivateKey(privateKeyBytes);
   return { publicKey, privateKey };
