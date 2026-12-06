@@ -31,6 +31,7 @@ async function main() {
     console.log("registered master key");
   } finally {
     rl.close();
+    cryptoContext.close();
   }
 }
 

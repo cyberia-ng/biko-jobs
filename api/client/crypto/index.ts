@@ -1,5 +1,5 @@
 import type { Bytes } from "@biko-jobs/api-client";
-import type { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
+import type { CryptoContext } from "./context.ts";
 import { mpDecoder, mpEncoder } from "@biko-jobs/api-client/messagepack.ts";
 
 const textEncoder = new TextEncoder();
@@ -64,20 +64,25 @@ export class AESKey {
     return new AESKey(key);
   }
 
-  async encryptKey(masterKey: X25519PublicKey, context: string): Promise<Ciphertext> {
+  async encryptKey(
+    ctx: CryptoContext,
+    masterKey: MLKEM1024P384PublicKey,
+    messageContext: string,
+  ): Promise<Ciphertext> {
     const rawKey: Plaintext = {
       type: "plaintext",
       data: new Uint8Array(await crypto.subtle.exportKey("raw", this.key)),
     };
-    return masterKey.encrypt(rawKey, context);
+    return masterKey.encrypt(ctx, rawKey, messageContext);
   }
 
   static async decryptKey(
-    masterKey: X25519PrivateKey,
+    ctx: CryptoContext,
+    masterKey: MLKEM1024P384PrivateKey,
     key: Ciphertext,
-    context: string,
+    messageContext: string,
   ): Promise<AESKey> {
-    const decrypted = await masterKey.decrypt(key, context);
+    const decrypted = await masterKey.decrypt(ctx, key, messageContext);
     const imported = await crypto.subtle.importKey("raw", decrypted.data, "AES-GCM", true, [
       "encrypt",
       "decrypt",
@@ -123,232 +128,22 @@ export class VerificationError extends Error {
   }
 }
 
-export class Ed25519PublicKey {
-  private key: CryptoKey;
-  constructor(key: CryptoKey) {
-    this.key = key;
-  }
-
-  static async import(data: Bytes) {
-    const key = await crypto.subtle.importKey(
-      "raw",
-      data,
-      {
-        name: "Ed25519",
-      },
-      true,
-      ["verify"],
-    );
-    return new Ed25519PublicKey(key);
-  }
-
-  async verify(signed: SignedData): Promise<Bytes> {
-    const success = await crypto.subtle.verify(
-      { name: "Ed25519" },
-      this.key,
-      signed.signature,
-      signed.data,
-    );
-    if (success) return signed.data;
-    else throw new VerificationError();
-  }
-
-  async export(): Promise<Bytes> {
-    return new Uint8Array(await crypto.subtle.exportKey("raw", this.key));
-  }
-}
-
 export type SignedData = {
   data: Bytes;
   signature: Bytes;
 };
 
-export class Ed25519PrivateKey {
-  private key: CryptoKey;
-  constructor(key: CryptoKey) {
-    this.key = key;
-  }
-
-  static async import(encryptedPrivateKey: Ciphertext, password: ScryptPassword) {
-    const encryptionKey = await AESKey.import(
-      await password.hkdf("ed25519 key encryption", AES_LENGTH),
-    );
-    const rawPrivateKey = await encryptionKey.decrypt(encryptedPrivateKey);
-    const privateKey = await crypto.subtle.importKey(
-      "pkcs8",
-      rawPrivateKey.data,
-      { name: "Ed25519" },
-      false,
-      ["sign"],
-    );
-    return new Ed25519PrivateKey(privateKey);
-  }
-
-  async sign(data: Bytes): Promise<SignedData> {
-    const signature = await crypto.subtle.sign({ name: "Ed25519" }, this.key, data);
-    return { data, signature: new Uint8Array(signature) };
-  }
-
-  async export(password: ScryptPassword): Promise<Ciphertext> {
-    const encryptionKey = await AESKey.import(
-      await password.hkdf("ed25519 key encryption", AES_LENGTH),
-    );
-    const privkeyBytes = new Uint8Array(await crypto.subtle.exportKey("pkcs8", this.key));
-    return encryptionKey.encrypt({
-      type: "plaintext",
-      data: privkeyBytes,
-    });
-  }
-}
-
-export async function generateEd25519KeyPair(): Promise<{
-  publicKey: Ed25519PublicKey;
-  privateKey: Ed25519PrivateKey;
-}> {
-  const keyPair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
-  return {
-    publicKey: new Ed25519PublicKey(keyPair.publicKey),
-    privateKey: new Ed25519PrivateKey(keyPair.privateKey),
-  };
-}
-
-export class X25519PublicKey {
-  key: CryptoKey;
-  fingerprint: string;
-  constructor(opts: { key: CryptoKey; fingerprint: string }) {
-    this.key = opts.key;
-    this.fingerprint = opts.fingerprint;
-  }
-
-  async encrypt(pt: Plaintext, context: string): Promise<Ciphertext> {
-    const ephemeralKeyPair = await generateX25519KeyPair();
-    const sharedBits = new Uint8Array(
-      await crypto.subtle.deriveBits(
-        { name: "X25519", public: this.key },
-        ephemeralKeyPair.privateKey.key,
-        AES_LENGTH,
-      ),
-    );
-    const hkdfKey = await crypto.subtle.importKey("raw", sharedBits, "HKDF", false, ["deriveBits"]);
-    const salt: Salt = { type: "salt", data: crypto.getRandomValues(new Uint8Array(16)) };
-    const hkdfBits = await crypto.subtle.deriveBits(
-      {
-        name: "HKDF",
-        hash: "SHA-256",
-        salt: salt.data,
-        info: textEncoder.encode(context),
-      },
-      hkdfKey,
-      AES_LENGTH,
-    );
-    const aesKey = await AESKey.import({
-      type: "unencrypted key material",
-      data: new Uint8Array(hkdfBits),
-    });
-    const encrypted = await aesKey.encrypt(pt);
-    const packed = mpEncoder.encode([
-      await ephemeralKeyPair.publicKey.export(),
-      salt.data,
-      encrypted.data,
-    ]);
-    return { type: "ciphertext", data: packed };
-  }
-
-  async export(): Promise<Bytes> {
-    return new Uint8Array(await crypto.subtle.exportKey("raw", this.key));
-  }
-
-  static async import(bytes: Bytes): Promise<X25519PublicKey> {
-    const key = await crypto.subtle.importKey("raw", bytes, { name: "X25519" }, true, []);
-    const fingerprint = await fingerprintX25519PublicKey(key);
-    return new X25519PublicKey({ key, fingerprint });
-  }
-}
-
-async function fingerprintX25519PublicKey(key: CryptoKey): Promise<string> {
-  const bytes = await crypto.subtle.exportKey("raw", key);
-  const hash = await crypto.subtle.digest("SHA-256", bytes);
-  return new Uint8Array(hash).toHex();
-}
-
-export class X25519PrivateKey {
-  key: CryptoKey;
-  constructor(key: CryptoKey) {
-    this.key = key;
-  }
-
-  async decrypt(ct: Ciphertext, context: string): Promise<Plaintext> {
-    const [publicKeyData, saltData, encrypted] = mpDecoder.decode(ct.data) as [Bytes, Bytes, Bytes];
-    const publicKey = await X25519PublicKey.import(publicKeyData);
-    const sharedBits = new Uint8Array(
-      await crypto.subtle.deriveBits(
-        { name: "X25519", public: publicKey.key },
-        this.key,
-        AES_LENGTH,
-      ),
-    );
-    const hkdfKey = await crypto.subtle.importKey("raw", sharedBits, "HKDF", false, ["deriveBits"]);
-    const hkdfBits = await crypto.subtle.deriveBits(
-      {
-        name: "HKDF",
-        hash: "SHA-256",
-        salt: saltData,
-        info: textEncoder.encode(context),
-      },
-      hkdfKey,
-      AES_LENGTH,
-    );
-    const aesKey = await AESKey.import({
-      type: "unencrypted key material",
-      data: new Uint8Array(hkdfBits),
-    });
-    return aesKey.decrypt({ type: "ciphertext", data: encrypted });
-  }
-
-  static async import(encryptedPrivateKey: Ciphertext, password: ScryptPassword) {
-    const rawAESKey = await password.hkdf("x25519 key encryption", AES_LENGTH);
-    const encryptionKey = await AESKey.import(rawAESKey);
-    const rawPrivateKey = await encryptionKey.decrypt(encryptedPrivateKey);
-    const privateKey = await crypto.subtle.importKey(
-      "pkcs8",
-      rawPrivateKey.data,
-      {
-        name: "X25519",
-      },
-      false,
-      ["deriveBits"],
-    );
-    return new X25519PrivateKey(privateKey);
-  }
-
-  async export(password: ScryptPassword): Promise<Ciphertext> {
-    const encryptionKey = await AESKey.import(
-      await password.hkdf("x25519 key encryption", AES_LENGTH),
-    );
-    const privkeyBytes = new Uint8Array(await crypto.subtle.exportKey("pkcs8", this.key));
-    return encryptionKey.encrypt({
-      type: "plaintext",
-      data: privkeyBytes,
-    });
-  }
-}
-
-export async function generateX25519KeyPair(): Promise<{
-  publicKey: X25519PublicKey;
-  privateKey: X25519PrivateKey;
-}> {
-  const keyPair = await crypto.subtle.generateKey({ name: "X25519" }, true, ["deriveBits"]);
-  const fingerprint = await fingerprintX25519PublicKey(keyPair.publicKey);
-  return {
-    publicKey: new X25519PublicKey({ key: keyPair.publicKey, fingerprint }),
-    privateKey: new X25519PrivateKey(keyPair.privateKey),
-  };
-}
-
 export class MLKEM1024P384PublicKey {
   private key: Bytes;
-  constructor(key: Bytes) {
+  fingerprint: string;
+  private constructor(key: Bytes, fingerprint: string) {
     this.key = key;
+    this.fingerprint = fingerprint;
+  }
+
+  static async import(bytes: Bytes) {
+    const fingerprint = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)).toHex();
+    return new MLKEM1024P384PublicKey(bytes, fingerprint);
   }
 
   async encrypt(ctx: CryptoContext, pt: Plaintext, messageContext: string): Promise<Ciphertext> {
@@ -432,7 +227,7 @@ export class MLKEM1024P384PrivateKey {
 export async function generateMLKEM1024P384KeyPair(ctx: CryptoContext) {
   const { publicKey: publicKeyBytes, privateKey: privateKeyBytes } =
     await ctx.mlkem1024p384Keygen();
-  const publicKey = new MLKEM1024P384PublicKey(publicKeyBytes);
+  const publicKey = await MLKEM1024P384PublicKey.import(publicKeyBytes);
   const privateKey = new MLKEM1024P384PrivateKey(privateKeyBytes);
   return { publicKey, privateKey };
 }

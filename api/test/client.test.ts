@@ -44,8 +44,9 @@ describe("api client", () => {
     listener = await new Promise((res) => {
       const server = app.listen(port, () => res(server));
     });
-    client = new ApiClient(`http://localhost:${port}`);
+    client = new ApiClient(`http://localhost:${port}`, cryptoContext);
     authToken = await AuthToken.init({
+      cryptoContext,
       masterKey,
       expiry: Temporal.Now.instant().add(Temporal.Duration.from({ hours: 1 })),
       permissions: new Set([
@@ -86,33 +87,43 @@ describe("api client", () => {
       expect(mk.name).toBe("some name");
       expect(mk.passwordSalt).toStrictEqual(masterKey.publicKey.passwordSalt);
       expect(mk.passwordHardness).toStrictEqual(masterKey.publicKey.passwordHardness);
-      expect(await mk.encryptionPublicKey.export()).toEqual(
-        await masterKey.publicKey.encryptionPublicKey.export(),
+      expect(mk.encryptionPublicKey.export()).toEqual(
+        masterKey.publicKey.encryptionPublicKey.export(),
       );
       const encrypted = await mk.encryptionPublicKey.encrypt(
+        cryptoContext,
         {
           type: "plaintext",
           data: utf8("hello world"),
         },
         "some context",
       );
-      const decrypted = await masterKey.encryptionKeyPrivate.decrypt(encrypted, "some context");
+      const decrypted = await masterKey.encryptionKeyPrivate.decrypt(
+        cryptoContext,
+        encrypted,
+        "some context",
+      );
       expect(decrypted.data).toStrictEqual(utf8("hello world"));
     });
 
     test("get master key", async () => {
       const mk = await client.getMasterKeyPair(masterKey.password);
-      expect(await mk.publicKey.encryptionPublicKey.export()).toEqual(
-        await masterKey.publicKey.encryptionPublicKey.export(),
+      expect(mk.publicKey.encryptionPublicKey.export()).toEqual(
+        masterKey.publicKey.encryptionPublicKey.export(),
       );
       const encrypted = await mk.publicKey.encryptionPublicKey.encrypt(
+        cryptoContext,
         {
           type: "plaintext",
           data: utf8("hello world"),
         },
         "some context",
       );
-      const decrypted = await masterKey.encryptionKeyPrivate.decrypt(encrypted, "some context");
+      const decrypted = await masterKey.encryptionKeyPrivate.decrypt(
+        cryptoContext,
+        encrypted,
+        "some context",
+      );
       expect(decrypted.data).toStrictEqual(utf8("hello world"));
     });
 
@@ -421,6 +432,7 @@ describe("api client", () => {
       );
       for (const [permission, tests] of Object.entries(testMethods)) {
         const bogusAuthToken = await AuthToken.init({
+          cryptoContext,
           masterKey: unregisteredMasterKey,
           expiry: Temporal.Now.instant().add(Temporal.Duration.from({ hours: 1 })),
           permissions: new Set([permission as schemas.Permission]),
@@ -436,6 +448,7 @@ describe("api client", () => {
     test("rejects expired auth token", async () => {
       for (const [permission, tests] of Object.entries(testMethods)) {
         const expiredAuthToken = await AuthToken.init({
+          cryptoContext,
           masterKey,
           expiry: Temporal.Now.instant().subtract(Temporal.Duration.from({ minutes: 1 })),
           permissions: new Set([permission as schemas.Permission]),
@@ -451,6 +464,7 @@ describe("api client", () => {
     test("rejects token without valid permission", async () => {
       for (const [, tests] of Object.entries(testMethods)) {
         const badAuthToken = await AuthToken.init({
+          cryptoContext,
           masterKey,
           expiry: Temporal.Now.instant().add(Temporal.Duration.from({ hours: 1 })),
           permissions: new Set([]),
@@ -466,6 +480,7 @@ describe("api client", () => {
     test("rejects token where signature does not match data", async () => {
       for (const [permission, tests] of Object.entries(testMethods)) {
         const badAuthToken = await AuthToken.init({
+          cryptoContext,
           masterKey,
           expiry: Temporal.Now.instant().add(Temporal.Duration.from({ hours: 1 })),
           permissions: new Set(),

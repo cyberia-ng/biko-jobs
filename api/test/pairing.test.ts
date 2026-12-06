@@ -2,16 +2,22 @@ import "temporal-polyfill/global";
 import { createApp } from "@biko-jobs/api/app.ts";
 import type { Server } from "node:http";
 import { ClientChannel, ServerChannel } from "@biko-jobs/api-client/pairing.ts";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { AuthToken } from "@biko-jobs/api-client";
 import { mpEncoder } from "@biko-jobs/api-client/messagepack.ts";
 import * as schemas from "@biko-jobs/api-client/schemas.ts";
+import { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 
 describe("pairing", () => {
   let listener: Server;
   let port: number;
   let serverChannel: ServerChannel;
   let clientChannel: ClientChannel;
+  let cryptoContext: CryptoContext;
+
+  beforeAll(async () => {
+    cryptoContext = await CryptoContext.node();
+  });
 
   beforeEach(async () => {
     const app = await createApp();
@@ -48,6 +54,7 @@ describe("pairing", () => {
     };
     let sharingError: unknown = undefined;
     serverChannel = await ServerChannel.open({
+      cryptoContext,
       baseUrl: `http://localhost:${port}`,
       channelId: "some request",
       approve,
@@ -58,6 +65,7 @@ describe("pairing", () => {
 
     let receivingError: unknown = undefined;
     clientChannel = await ClientChannel.open({
+      cryptoContext,
       baseUrl: `http://localhost:${port}`,
       channelId: "some request",
       onError: (error) => {
@@ -75,12 +83,14 @@ describe("pairing", () => {
 
   test("it handles rejection", async () => {
     serverChannel = await ServerChannel.open({
+      cryptoContext,
       baseUrl: `http://localhost:${port}`,
       channelId: "some request",
       approve: () => Promise.resolve("rejected"),
       onError: () => {},
     });
     clientChannel = await ClientChannel.open({
+      cryptoContext,
       baseUrl: `http://localhost:${port}`,
       channelId: "some request",
       onError: () => {},

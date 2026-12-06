@@ -18,6 +18,7 @@ import {
 } from "@biko-jobs/api-client/schemas.ts";
 import { verifier } from "./verification.ts";
 import type { BlobStore } from "./blob-store.ts";
+import type { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 
 function msgPackBody(schema: z.ZodType, limit?: number) {
   return (req: Request, res: Response, next: NextFunction) =>
@@ -39,6 +40,7 @@ export function addRoutes(
   app: ReturnType<typeof express>,
   db: Database,
   blobStore: BlobStore,
+  cryptoContext: CryptoContext,
   onEvent: (event: SocketEvent) => void,
 ) {
   app.use((_req, res, next) => {
@@ -61,15 +63,20 @@ export function addRoutes(
     res.status(200).send();
   });
 
-  app.post("/master-keys", verifier(db, "add master key"), msgPackBody(MasterKey), (req, res) => {
-    try {
-      db.addMasterKey(req.body as MasterKey);
-      res.status(200).send();
-    } catch (e) {
-      if (e === "already exists") res.status(409).send();
-      else throw e;
-    }
-  });
+  app.post(
+    "/master-keys",
+    verifier(cryptoContext, db, "add master key"),
+    msgPackBody(MasterKey),
+    (req, res) => {
+      try {
+        db.addMasterKey(req.body as MasterKey);
+        res.status(200).send();
+      } catch (e) {
+        if (e === "already exists") res.status(409).send();
+        else throw e;
+      }
+    },
+  );
 
   app.get("/master-keys", (_req, res) => {
     const keys = db.listMasterKeys();
@@ -96,7 +103,7 @@ export function addRoutes(
 
   app.put(
     "/streams/:name",
-    verifier(db, "create streams"),
+    verifier(cryptoContext, db, "create streams"),
     msgPackBody(AddStreamRequest),
     (req, res) => {
       try {
@@ -123,12 +130,12 @@ export function addRoutes(
     },
   );
 
-  app.get("/streams", verifier(db, "list streams"), (_req, res) => {
+  app.get("/streams", verifier(cryptoContext, db, "list streams"), (_req, res) => {
     const list: StreamList = db.getStreams();
     res.status(200).send(list);
   });
 
-  app.get("/events", verifier(db, "read stream data"), (req, res) => {
+  app.get("/events", verifier(cryptoContext, db, "read stream data"), (req, res) => {
     let streams: Set<number>;
     try {
       const streamsStr = z.string().parse(req.query["streams"]);
@@ -142,21 +149,26 @@ export function addRoutes(
     res.status(200).send(events);
   });
 
-  app.post("/events", verifier(db, "write stream data"), msgPackBody(StreamEvent), (req, res) => {
-    const event = req.body as StreamEvent;
-    try {
-      db.addEvent(event);
-      onEvent({ type: "stream event", event });
-      res.status(200).send();
-    } catch (e) {
-      if (e === "already exists") res.status(409).send();
-      else throw e;
-    }
-  });
+  app.post(
+    "/events",
+    verifier(cryptoContext, db, "write stream data"),
+    msgPackBody(StreamEvent),
+    (req, res) => {
+      const event = req.body as StreamEvent;
+      try {
+        db.addEvent(event);
+        onEvent({ type: "stream event", event });
+        res.status(200).send();
+      } catch (e) {
+        if (e === "already exists") res.status(409).send();
+        else throw e;
+      }
+    },
+  );
 
   app.put(
     "/blobs/:uuid",
-    verifier(db, "write stream data"),
+    verifier(cryptoContext, db, "write stream data"),
     msgPackBody(Bytes, 15 * 1024 * 1024),
     (req, res, next) => {
       blobStore
@@ -170,7 +182,7 @@ export function addRoutes(
     },
   );
 
-  app.get("/blobs/:uuid", verifier(db, "read stream data"), (req, res, next) => {
+  app.get("/blobs/:uuid", verifier(cryptoContext, db, "read stream data"), (req, res, next) => {
     blobStore
       .get(req.params.uuid as string)
       .then((blob) => {

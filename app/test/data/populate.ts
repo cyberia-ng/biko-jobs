@@ -122,12 +122,13 @@ function randomJobData(jobStream: Stream, allImages: Image[]) {
 async function main() {
   const cryptoContext = await CryptoContext.node();
   try {
-    const client = new ApiClient("http://localhost:3000");
+    const client = new ApiClient("http://localhost:3000", cryptoContext);
     const mks = await client.listMasterKeys();
     const mkPublic = mks.find((mk) => mk.name === "some name")!;
     const mkPassword = await MasterKeyPassword.init(cryptoContext, mkPublic, "some password");
     const mk = await client.getMasterKeyPair(mkPassword);
     const authToken = await AuthToken.init({
+      cryptoContext,
       masterKey: mk,
       expiry: Temporal.Now.instant().add(Temporal.Duration.from({ hours: 1 })),
       permissions: new Set(["create streams", "write stream data"]),

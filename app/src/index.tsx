@@ -34,8 +34,8 @@ window.onload = () => {
       document.title = document.title + ` (${import.meta.env.MODE})`;
     }
   }
-  const apiClient = new ApiClient("/api");
   const cryptoContext = CryptoContext.web();
+  const apiClient = new ApiClient("/api", cryptoContext);
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <App apiClient={apiClient} cryptoContext={cryptoContext} />

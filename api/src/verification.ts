@@ -2,9 +2,10 @@ import type { Request, Response, NextFunction } from "express";
 import type { Database } from "./database.ts";
 import { AuthToken, Permission } from "@biko-jobs/api-client/schemas.ts";
 import { mpDecoder, mpEncoder } from "@biko-jobs/api-client/messagepack.ts";
-import { Ed25519PublicKey } from "@biko-jobs/api-client/crypto/index.ts";
+import { MLDSA87P384PublicKey } from "@biko-jobs/api-client/crypto/index.ts";
+import type { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 
-export function verifier(db: Database, permission: Permission) {
+export function verifier(cryptoContext: CryptoContext, db: Database, permission: Permission) {
   return (req: Request, res: Response, next: NextFunction) => {
     const authorizationStr = req.header("authorization");
     if (authorizationStr === undefined) {
@@ -24,12 +25,16 @@ export function verifier(db: Database, permission: Permission) {
       res.status(401).send();
       return;
     }
-    Ed25519PublicKey.import(keyBytes)
+    MLDSA87P384PublicKey.import(keyBytes)
       .then((key) =>
-        key.verify({
-          signature: authToken.signature,
-          data: mpEncoder.encode(authToken.authorization),
-        }),
+        key.verify(
+          cryptoContext,
+          {
+            signature: authToken.signature,
+            data: mpEncoder.encode(authToken.authorization),
+          },
+          "auth token",
+        ),
       )
       .then(() => authToken.authorization)
       .then((authorization) => {

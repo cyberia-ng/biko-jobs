@@ -1,32 +1,33 @@
+import {
+  generateMLKEM1024P384KeyPair,
+  MLKEM1024P384PrivateKey,
+  MLKEM1024P384PublicKey,
+} from "@biko-jobs/api-client/crypto/index.ts";
 import { AuthToken, type Bytes } from "./index.ts";
 import { mpDecoder, mpEncoder } from "./messagepack.ts";
-import {
-  generateX25519KeyPair,
-  X25519PrivateKey,
-  X25519PublicKey,
-} from "@biko-jobs/api-client/crypto/index.ts";
+import type { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 
 export class PairingPublicKey {
-  publicKey: X25519PublicKey;
-  constructor(publicKey: X25519PublicKey) {
+  publicKey: MLKEM1024P384PublicKey;
+  constructor(publicKey: MLKEM1024P384PublicKey) {
     this.publicKey = publicKey;
   }
 
   static async import(keyBytes: Bytes) {
-    const key = await X25519PublicKey.import(keyBytes);
+    const key = await MLKEM1024P384PublicKey.import(keyBytes);
     return new PairingPublicKey(key);
   }
 }
 
 export class PairingKeyPair extends PairingPublicKey {
-  privateKey: X25519PrivateKey;
-  private constructor(publicKey: X25519PublicKey, privateKey: X25519PrivateKey) {
+  privateKey: MLKEM1024P384PrivateKey;
+  private constructor(publicKey: MLKEM1024P384PublicKey, privateKey: MLKEM1024P384PrivateKey) {
     super(publicKey);
     this.privateKey = privateKey;
   }
 
-  static async generate() {
-    const keyPair = await generateX25519KeyPair();
+  static async generate(context: CryptoContext) {
+    const keyPair = await generateMLKEM1024P384KeyPair(context);
     return new PairingKeyPair(keyPair.publicKey, keyPair.privateKey);
   }
 }
@@ -45,6 +46,7 @@ type Message = ClientMessage | ServerMessage;
 export type SessionSharingError = { type: "websocket error"; event: Event };
 
 export type ServerChannelOpts = {
+  cryptoContext: CryptoContext;
   baseUrl: string;
   channelId: string;
   approve: (clientFingerprint: string) => Promise<AuthToken | "rejected">;
@@ -52,11 +54,13 @@ export type ServerChannelOpts = {
 };
 export class ServerChannel {
   private ws: WebSocket;
+  private cryptoContext: CryptoContext;
   channelId: string;
 
   private constructor(opts: ServerChannelOpts, ws: WebSocket) {
     this.ws = ws;
     this.channelId = opts.channelId;
+    this.cryptoContext = opts.cryptoContext;
     ws.onerror = (event) => opts.onError({ type: "websocket error", event });
     ws.onmessage = (event: MessageEvent<Blob>) => {
       this.handleMessage(event, opts.approve)
@@ -121,6 +125,7 @@ export class ServerChannel {
       );
     } else {
       const encryptedAuthToken = await clientKey.publicKey.encrypt(
+        this.cryptoContext,
         {
           type: "plaintext",
           data: mpEncoder.encode(approved.token),
@@ -141,6 +146,7 @@ export class ServerChannel {
 export type ClientResult = { type: "accepted"; authToken: AuthToken } | { type: "rejected" };
 
 export type ClientChannelOpts = {
+  cryptoContext: CryptoContext;
   baseUrl: string;
   channelId: string;
   onError: (e: unknown) => void;
@@ -148,23 +154,25 @@ export type ClientChannelOpts = {
 export class ClientChannel {
   private ws: WebSocket;
   private keyPair: PairingKeyPair;
+  private cryptoContext: CryptoContext;
   fingerprint: string;
 
-  private constructor(ws: WebSocket, keyPair: PairingKeyPair) {
+  private constructor(ws: WebSocket, keyPair: PairingKeyPair, cryptoContext: CryptoContext) {
     this.ws = ws;
     this.keyPair = keyPair;
     this.fingerprint = keyPair.publicKey.fingerprint;
+    this.cryptoContext = cryptoContext
   }
 
   static async open(opts: ClientChannelOpts) {
-    const keyPair = await PairingKeyPair.generate();
+    const keyPair = await PairingKeyPair.generate(opts.cryptoContext);
     const ws = new WebSocket(`${opts.baseUrl}/channel/share-${opts.channelId}`);
     await new Promise<void>((resolve, reject) => {
       ws.onopen = () => resolve();
       ws.onerror = (event) => reject(event);
     });
     ws.onerror = (event) => opts.onError({ type: "websocket error", event });
-    return new ClientChannel(ws, keyPair);
+    return new ClientChannel(ws, keyPair, opts.cryptoContext);
   }
 
   close() {
@@ -174,7 +182,7 @@ export class ClientChannel {
   }
 
   async pair(): Promise<ClientResult> {
-    const pubKeyBytes = await this.keyPair.publicKey.export();
+    const pubKeyBytes = this.keyPair.publicKey.export();
     return new Promise<ClientResult>((resolve, reject) => {
       this.ws.onmessage = (event: MessageEvent<Blob>) => {
         this.handleMessage(event)
@@ -207,6 +215,7 @@ export class ClientChannel {
     }
     if (message.type === "server/rejected") return { type: "rejected" };
     const decrypted = await this.keyPair.privateKey.decrypt(
+      this.cryptoContext,
       {
         type: "ciphertext",
         data: message.encryptedAuthToken,

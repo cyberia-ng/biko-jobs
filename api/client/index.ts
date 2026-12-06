@@ -1,13 +1,13 @@
 import type { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 import {
   AESKey,
-  Ed25519PrivateKey,
-  Ed25519PublicKey,
-  generateEd25519KeyPair,
-  generateX25519KeyPair,
+  generateMLDSA87P384KeyPair,
+  generateMLKEM1024P384KeyPair,
+  MLDSA87P384PrivateKey,
+  MLDSA87P384PublicKey,
+  MLKEM1024P384PrivateKey,
+  MLKEM1024P384PublicKey,
   ScryptPassword,
-  X25519PrivateKey,
-  X25519PublicKey,
   type Salt,
 } from "@biko-jobs/api-client/crypto/index.ts";
 import { mpDecoder, mpEncoder } from "@biko-jobs/api-client/messagepack.ts";
@@ -116,10 +116,12 @@ export class ApiClient {
   baseUrl: string;
   private ws: WebSocket | undefined;
   private subscribers: Set<WebSocketSubscriber>;
+  private cryptoContext: CryptoContext;
 
-  constructor(baseUrl: string) {
+  constructor(baseUrl: string, cryptoContext: CryptoContext) {
     this.baseUrl = baseUrl;
     this.subscribers = new Set();
+    this.cryptoContext = cryptoContext;
   }
 
   async listMasterKeys(): Promise<MasterKeyPublic[]> {
@@ -137,11 +139,11 @@ export class ApiClient {
     raiseForStatus(res);
     const body = schemas.MasterKey.parse(res.body);
     const mkPublic = await MasterKeyPublic.fromWireFormat(body);
-    const encryptionKeyPrivate = await X25519PrivateKey.import(
+    const encryptionKeyPrivate = await MLKEM1024P384PrivateKey.import(
       { type: "ciphertext", data: body.encryptionKeyPrivateEncrypted },
       password.scryptPassword,
     );
-    const signingKeyPrivate = await Ed25519PrivateKey.import(
+    const signingKeyPrivate = await MLDSA87P384PrivateKey.import(
       { type: "ciphertext", data: body.signingKeyPrivateEncrypted },
       password.scryptPassword,
     );
@@ -175,7 +177,13 @@ export class ApiClient {
       async (mkp) =>
         [
           mkp.uuid,
-          (await streamKey.encryptKey(mkp.encryptionPublicKey, `stream key/${request.name}`)).data,
+          (
+            await streamKey.encryptKey(
+              this.cryptoContext,
+              mkp.encryptionPublicKey,
+              `stream key/${request.name}`,
+            )
+          ).data,
         ] as const,
     );
     const encryptedStreamKeys = new Map(await Promise.all(encryptedStreamKeysArrayP));
@@ -208,6 +216,7 @@ export class ApiClient {
     const streamsP = body.map(async ({ name, keys, number }) => {
       const encryptedKey = keys.get(masterKey.uuid)!;
       const key = await AESKey.decryptKey(
+        this.cryptoContext,
         masterKey.encryptionKeyPrivate,
         {
           type: "ciphertext",
@@ -293,6 +302,7 @@ export class ApiClient {
               const mk = subscriber.getMasterKey(masterKeyUUID);
               if (mk === undefined) continue;
               streamKey = await AESKey.decryptKey(
+                this.cryptoContext,
                 mk.encryptionKeyPrivate,
                 {
                   type: "ciphertext",
@@ -410,15 +420,15 @@ export class MasterKeyPublic {
   uuid: string;
   passwordSalt: Salt;
   passwordHardness: number;
-  encryptionPublicKey: X25519PublicKey;
-  signingPublicKey: Ed25519PublicKey;
+  encryptionPublicKey: MLKEM1024P384PublicKey;
+  signingPublicKey: MLDSA87P384PublicKey;
   constructor(opts: {
     name: string;
     uuid: string;
     passwordSalt: Salt;
     passwordHardness: number;
-    encryptionKey: X25519PublicKey;
-    signingKey: Ed25519PublicKey;
+    encryptionKey: MLKEM1024P384PublicKey;
+    signingKey: MLDSA87P384PublicKey;
   }) {
     this.name = opts.name;
     this.uuid = opts.uuid;
@@ -429,8 +439,8 @@ export class MasterKeyPublic {
   }
 
   static async fromWireFormat(mk: schemas.MasterKeyPublic): Promise<MasterKeyPublic> {
-    const encryptionPublicKey = await X25519PublicKey.import(mk.encryptionKeyPublic);
-    const signingPublicKey = await Ed25519PublicKey.import(mk.signingKeyPublic);
+    const encryptionPublicKey = await MLKEM1024P384PublicKey.import(mk.encryptionKeyPublic);
+    const signingPublicKey = await MLDSA87P384PublicKey.import(mk.signingKeyPublic);
     return new MasterKeyPublic({
       name: mk.name,
       uuid: mk.uuid,
@@ -444,14 +454,14 @@ export class MasterKeyPublic {
 
 export class MasterKeyPair {
   publicKey: MasterKeyPublic;
-  encryptionKeyPrivate: X25519PrivateKey;
-  signingKeyPrivate: Ed25519PrivateKey;
+  encryptionKeyPrivate: MLKEM1024P384PrivateKey;
+  signingKeyPrivate: MLDSA87P384PrivateKey;
   password: MasterKeyPassword;
   constructor(opts: {
     publicKey: MasterKeyPublic;
     password: MasterKeyPassword;
-    encryptionKeyPrivate: X25519PrivateKey;
-    signingKeyPrivate: Ed25519PrivateKey;
+    encryptionKeyPrivate: MLKEM1024P384PrivateKey;
+    signingKeyPrivate: MLDSA87P384PrivateKey;
   }) {
     this.publicKey = opts.publicKey;
     this.encryptionKeyPrivate = opts.encryptionKeyPrivate;
@@ -475,8 +485,8 @@ export class MasterKeyPair {
     hardness: number = 16,
   ) {
     const salt: Salt = { type: "salt", data: crypto.getRandomValues(new Uint8Array(16)) };
-    const encryptionKeyPair = await generateX25519KeyPair();
-    const signingKeyPair = await generateEd25519KeyPair();
+    const encryptionKeyPair = await generateMLKEM1024P384KeyPair(context);
+    const signingKeyPair = await generateMLDSA87P384KeyPair(context);
     const publicKey = new MasterKeyPublic({
       name,
       uuid,
@@ -501,7 +511,7 @@ export class MasterKeyPair {
       passwordSalt: this.publicKey.passwordSalt.data,
       passwordHardness: this.publicKey.passwordHardness,
       passwordHash: this.password.hash,
-      encryptionKeyPublic: await this.publicKey.encryptionPublicKey.export(),
+      encryptionKeyPublic: this.publicKey.encryptionPublicKey.export(),
       encryptionKeyPrivateEncrypted: (
         await this.encryptionKeyPrivate.export(this.password.scryptPassword)
       ).data,
@@ -522,6 +532,7 @@ export class AuthToken {
   }
 
   static async init(opts: {
+    cryptoContext: CryptoContext;
     masterKey: MasterKeyPair;
     expiry: Temporal.Instant;
     permissions: Set<schemas.Permission>;
@@ -532,7 +543,11 @@ export class AuthToken {
       permissions: opts.permissions,
     };
     const packed = mpEncoder.encode(authorization);
-    const signed = await opts.masterKey.signingKeyPrivate.sign(packed);
+    const signed = await opts.masterKey.signingKeyPrivate.sign(
+      opts.cryptoContext,
+      packed,
+      "auth token",
+    );
     const token: schemas.AuthToken = {
       masterKeyId: opts.masterKey.publicKey.uuid,
       authorization,

@@ -181,7 +181,7 @@ export function makeEffector(
           effect.password,
         );
         const masterKey = await client.getMasterKeyPair(mkPassword);
-        const authToken = await generateAuthToken(masterKey);
+        const authToken = await generateAuthToken(cryptoContext, masterKey);
         window.localStorage.setItem(`saved password/${masterKey.uuid}`, effect.password);
         setInterval(
           () => effect.onTokenExpire().forEach(dispatch),
@@ -191,7 +191,7 @@ export function makeEffector(
         break;
       }
       case "login/refresh auth token": {
-        const authToken = await generateAuthToken(effect.masterKey);
+        const authToken = await generateAuthToken(cryptoContext, effect.masterKey);
         effect.after(authToken).forEach(dispatch);
         break;
       }
@@ -269,6 +269,7 @@ export function makeEffector(
       }
       case "pairing/server/begin pairing": {
         const opts: ServerChannelOpts = {
+          cryptoContext,
           baseUrl: client.baseUrl,
           channelId: effect.channelId,
           onError: (error) =>
@@ -298,6 +299,7 @@ export function makeEffector(
       }
       case "pairing/server/approve": {
         const authToken = await AuthToken.init({
+          cryptoContext,
           masterKey: effect.masterKey,
           expiry: Temporal.Now.instant().add(PAIRING_CLIENT_AUTH_TOKEN_LIFETIME),
           permissions: new Set(["create streams", "read stream data", "write stream data"]),
@@ -317,6 +319,7 @@ export function makeEffector(
       }
       case "pairing/client/request pairing": {
         const opts: ClientChannelOpts = {
+          cryptoContext,
           baseUrl: client.baseUrl,
           channelId: effect.channelId,
           onError: (error) =>
@@ -362,8 +365,9 @@ export function makeEffector(
     effector(effect, dispatch, getSnapshot).catch((error) => dispatch(effectError(effect, error)));
 }
 
-function generateAuthToken(masterKey: MasterKeyPair) {
+function generateAuthToken(cryptoContext: CryptoContext, masterKey: MasterKeyPair) {
   return AuthToken.init({
+    cryptoContext,
     masterKey: masterKey,
     expiry: Temporal.Now.instant().add(AUTH_TOKEN_LIFETIME),
     permissions: new Set([

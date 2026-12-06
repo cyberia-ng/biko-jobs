@@ -3,19 +3,13 @@ import { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 import {
   AES_LENGTH,
   AESKey,
-  Ed25519PrivateKey,
-  Ed25519PublicKey,
-  generateEd25519KeyPair,
   generateMLDSA87P384KeyPair,
   generateMLKEM1024P384KeyPair,
-  generateX25519KeyPair,
   MLDSA87P384PrivateKey,
   MLDSA87P384PublicKey,
   MLKEM1024P384PrivateKey,
   MLKEM1024P384PublicKey,
   ScryptPassword,
-  X25519PrivateKey,
-  X25519PublicKey,
   type Plaintext,
   type Salt,
 } from "@biko-jobs/api-client/crypto/index.ts";
@@ -64,10 +58,11 @@ describe("crypto", () => {
     });
 
     test("encrypted key", async () => {
-      const masterKeyPair = await generateX25519KeyPair();
+      const masterKeyPair = await generateMLKEM1024P384KeyPair(ctx);
       const key = await AESKey.generate();
-      const encryptedKey = await key.encryptKey(masterKeyPair.publicKey, "some aes key");
+      const encryptedKey = await key.encryptKey(ctx, masterKeyPair.publicKey, "some aes key");
       const roundtripped = await AESKey.decryptKey(
+        ctx,
         masterKeyPair.privateKey,
         encryptedKey,
         "some aes key",
@@ -79,87 +74,6 @@ describe("crypto", () => {
     test("encryption of same plaintext does not produce identical ciphertexts", async () => {
       const key = await AESKey.generate();
       expect(await key.encrypt(plaintext)).not.toStrictEqual(await key.encrypt(plaintext));
-    });
-  });
-
-  describe("ed25519", () => {
-    test("sign/verify round trip", async () => {
-      const key = await generateEd25519KeyPair();
-      expect(await key.publicKey.verify(await key.privateKey.sign(toBeSigned))).toStrictEqual(
-        toBeSigned,
-      );
-    });
-
-    test("import/export public key", async () => {
-      const key = await generateEd25519KeyPair();
-      const exported = await key.publicKey.export();
-      const roundtripped = await Ed25519PublicKey.import(exported);
-      expect(await roundtripped.verify(await key.privateKey.sign(toBeSigned))).toStrictEqual(
-        toBeSigned,
-      );
-    });
-
-    test("import/export private key", async () => {
-      const password = await ScryptPassword.derive(
-        ctx,
-        "password",
-        {
-          type: "salt",
-          data: crypto.getRandomValues(new Uint8Array(16)),
-        },
-        16,
-      );
-      const key = await generateEd25519KeyPair();
-      const exported = await key.privateKey.export(password);
-      const roundtripped = await Ed25519PrivateKey.import(exported, password);
-      expect(await key.publicKey.verify(await roundtripped.sign(toBeSigned))).toStrictEqual(
-        toBeSigned,
-      );
-    });
-  });
-
-  describe("x25519", () => {
-    test("encrypt/decrypt round trip", async () => {
-      const keyPair = await generateX25519KeyPair();
-      expect(
-        await keyPair.privateKey.decrypt(
-          await keyPair.publicKey.encrypt(plaintext, "some context"),
-          "some context",
-        ),
-      ).toStrictEqual(plaintext);
-    });
-
-    test("import/export public key", async () => {
-      const key = await generateX25519KeyPair();
-      const exported = await key.publicKey.export();
-      const roundtripped = await X25519PublicKey.import(exported);
-      expect(
-        await key.privateKey.decrypt(
-          await roundtripped.encrypt(plaintext, "some context"),
-          "some context",
-        ),
-      ).toStrictEqual(plaintext);
-    });
-
-    test("import/export private key", async () => {
-      const password = await ScryptPassword.derive(
-        ctx,
-        "password",
-        {
-          type: "salt",
-          data: crypto.getRandomValues(new Uint8Array(16)),
-        },
-        16,
-      );
-      const key = await generateX25519KeyPair();
-      const exported = await key.privateKey.export(password);
-      const roundtripped = await X25519PrivateKey.import(exported, password);
-      expect(
-        await roundtripped.decrypt(
-          await key.publicKey.encrypt(plaintext, "some context"),
-          "some context",
-        ),
-      ).toStrictEqual(plaintext);
     });
   });
 
@@ -178,7 +92,7 @@ describe("crypto", () => {
     test("import/export public key", async () => {
       const key = await generateMLKEM1024P384KeyPair(ctx);
       const exported = key.publicKey.export();
-      const roundtripped = new MLKEM1024P384PublicKey(exported);
+      const roundtripped = await MLKEM1024P384PublicKey.import(exported);
       expect(
         await key.privateKey.decrypt(
           ctx,
