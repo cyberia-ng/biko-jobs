@@ -6,8 +6,11 @@ import {
   Ed25519PrivateKey,
   Ed25519PublicKey,
   generateEd25519KeyPair,
+  generateMLDSA87P384KeyPair,
   generateMLKEM1024P384KeyPair,
   generateX25519KeyPair,
+  MLDSA87P384PrivateKey,
+  MLDSA87P384PublicKey,
   MLKEM1024P384PrivateKey,
   MLKEM1024P384PublicKey,
   ScryptPassword,
@@ -160,7 +163,7 @@ describe("crypto", () => {
     });
   });
 
-  describe("mlkem1024p384", () => {
+  describe("mlkem1024-p384", () => {
     test("encrypt/decrypt round trip", async () => {
       const { publicKey, privateKey } = await generateMLKEM1024P384KeyPair(ctx);
       expect(
@@ -205,6 +208,54 @@ describe("crypto", () => {
           "some context",
         ),
       ).toStrictEqual(plaintext);
+    });
+  });
+
+  describe("mldsa87-p384", () => {
+    test("sign/verify round trip", async () => {
+      const key = await generateMLDSA87P384KeyPair(ctx);
+      expect(
+        await key.publicKey.verify(
+          ctx,
+          await key.privateKey.sign(ctx, toBeSigned, "some context"),
+          "some context",
+        ),
+      ).toStrictEqual(toBeSigned);
+    });
+
+    test("import/export public key", async () => {
+      const key = await generateMLDSA87P384KeyPair(ctx);
+      const exported = await key.publicKey.export();
+      const roundtripped = await MLDSA87P384PublicKey.import(exported);
+      expect(
+        await roundtripped.verify(
+          ctx,
+          await key.privateKey.sign(ctx, toBeSigned, "some context"),
+          "some context",
+        ),
+      ).toStrictEqual(toBeSigned);
+    });
+
+    test("import/export private key", async () => {
+      const password = await ScryptPassword.derive(
+        ctx,
+        "password",
+        {
+          type: "salt",
+          data: crypto.getRandomValues(new Uint8Array(16)),
+        },
+        16,
+      );
+      const key = await generateMLDSA87P384KeyPair(ctx);
+      const exported = await key.privateKey.export(password);
+      const roundtripped = await MLDSA87P384PrivateKey.import(exported, password);
+      expect(
+        await key.publicKey.verify(
+          ctx,
+          await roundtripped.sign(ctx, toBeSigned, "some context"),
+          "some context",
+        ),
+      ).toStrictEqual(toBeSigned);
     });
   });
 });

@@ -436,3 +436,101 @@ export async function generateMLKEM1024P384KeyPair(ctx: CryptoContext) {
   const privateKey = new MLKEM1024P384PrivateKey(privateKeyBytes);
   return { publicKey, privateKey };
 }
+
+export class MLDSA87P384PrivateKey {
+  private mldsa: Bytes;
+  private p384: CryptoKey;
+  constructor(mldsa: Bytes, p384: CryptoKey) {
+    this.mldsa = mldsa;
+    this.p384 = p384;
+  }
+
+  async sign(ctx: CryptoContext, data: Bytes, messageContext: string): Promise<SignedData> {
+    const message = mpEncoder.encode(["mldsa87-p384", messageContext, data]);
+    const p384Sig = new Uint8Array(
+      await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-512" }, this.p384, message),
+    );
+    const mldsaSig = (await ctx.mldsa87Sign(this.mldsa, message)).signature;
+    const packed = mpEncoder.encode([p384Sig, mldsaSig]);
+    return { data, signature: packed };
+  }
+
+  async export(password: ScryptPassword): Promise<Ciphertext> {
+    const rawAESKey = await password.hkdf("mldsa-87-p384 key encryption", AES_LENGTH);
+    const encryptionKey = await AESKey.import(rawAESKey);
+    const p384Bytes = new Uint8Array(await crypto.subtle.exportKey("pkcs8", this.p384));
+    const packed = mpEncoder.encode([p384Bytes, this.mldsa]);
+    const encryptedPrivateKey = await encryptionKey.encrypt({ type: "plaintext", data: packed });
+    return encryptedPrivateKey;
+  }
+
+  static async import(
+    encryptedPrivateKey: Ciphertext,
+    password: ScryptPassword,
+  ): Promise<MLDSA87P384PrivateKey> {
+    const rawAESKey = await password.hkdf("mldsa-87-p384 key encryption", AES_LENGTH);
+    const encryptionKey = await AESKey.import(rawAESKey);
+    const decrypted = await encryptionKey.decrypt(encryptedPrivateKey);
+    const [p384Bytes, mldsa] = mpDecoder.decode(decrypted.data) as [Bytes, Bytes];
+    const p384 = await crypto.subtle.importKey(
+      "pkcs8",
+      p384Bytes,
+      { name: "ECDSA", namedCurve: "P-384" },
+      true,
+      ["sign"],
+    );
+    return new MLDSA87P384PrivateKey(mldsa, p384);
+  }
+}
+
+export class MLDSA87P384PublicKey {
+  private mldsa: Bytes;
+  private p384: CryptoKey;
+  constructor(mldsa: Bytes, p384: CryptoKey) {
+    this.mldsa = mldsa;
+    this.p384 = p384;
+  }
+
+  async verify(ctx: CryptoContext, signed: SignedData, messageContext: string): Promise<Bytes> {
+    const message = mpEncoder.encode(["mldsa87-p384", messageContext, signed.data]);
+    const [p384Sig, mldsaSig] = mpDecoder.decode(signed.signature) as [Bytes, Bytes];
+    const p384Valid = await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-512" },
+      this.p384,
+      p384Sig,
+      message,
+    );
+    const mldsaValid = (await ctx.mldsa87Verify(this.mldsa, message, mldsaSig)).valid;
+    if (!p384Valid || !mldsaValid) throw new VerificationError();
+    return signed.data;
+  }
+
+  async export(): Promise<Bytes> {
+    const p384Bytes = new Uint8Array(await crypto.subtle.exportKey("raw", this.p384));
+    return mpEncoder.encode([p384Bytes, this.mldsa]);
+  }
+
+  static async import(bytes: Bytes): Promise<MLDSA87P384PublicKey> {
+    const [p384Bytes, mldsaBytes] = mpDecoder.decode(bytes) as [Bytes, Bytes];
+    const p384 = await crypto.subtle.importKey(
+      "raw",
+      p384Bytes,
+      { name: "ECDSA", namedCurve: "P-384" },
+      true,
+      ["verify"],
+    );
+    return new MLDSA87P384PublicKey(mldsaBytes, p384);
+  }
+}
+
+export async function generateMLDSA87P384KeyPair(ctx: CryptoContext) {
+  const ecdsaKeyPair = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-384" },
+    true,
+    ["sign", "verify"],
+  );
+  const mldsaKeyPair = await ctx.mldsa87KeyGen();
+  const publicKey = new MLDSA87P384PublicKey(mldsaKeyPair.publicKey, ecdsaKeyPair.publicKey);
+  const privateKey = new MLDSA87P384PrivateKey(mldsaKeyPair.privateKey, ecdsaKeyPair.privateKey);
+  return { publicKey, privateKey };
+}

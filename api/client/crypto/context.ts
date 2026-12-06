@@ -65,6 +65,27 @@ export class CryptoContext {
     );
     return pick(response, ["publicKey", "privateKey"]);
   }
+
+  async mldsa87KeyGen() {
+    const response = await this.rpcManager.rpc({ type: "mldsa-87/keygen" }, "mldsa-87/keygen");
+    return pick(response, ["publicKey", "privateKey"]);
+  }
+
+  async mldsa87Sign(privateKey: Bytes, message: Bytes) {
+    const response = await this.rpcManager.rpc(
+      { type: "mldsa-87/sign", privateKey, message },
+      "mldsa-87/sign",
+    );
+    return { signature: response.signature };
+  }
+
+  async mldsa87Verify(publicKey: Bytes, message: Bytes, signature: Bytes) {
+    const response = await this.rpcManager.rpc(
+      { type: "mldsa-87/verify", publicKey, message, signature },
+      "mldsa-87/verify",
+    );
+    return { valid: response.valid };
+  }
 }
 
 export interface IWorkerThread<Request, Response> {
