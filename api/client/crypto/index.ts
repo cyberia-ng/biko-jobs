@@ -344,3 +344,95 @@ export async function generateX25519KeyPair(): Promise<{
     privateKey: new X25519PrivateKey(keyPair.privateKey),
   };
 }
+
+export class MLKEM1024P384PublicKey {
+  private key: Bytes;
+  constructor(key: Bytes) {
+    this.key = key;
+  }
+
+  async encrypt(ctx: CryptoContext, pt: Plaintext, messageContext: string): Promise<Ciphertext> {
+    const { encapsulatedKey, sharedSecret } = await ctx.workerManager.mlkem1024p384Encaps(this.key);
+    const hkdfKey = await crypto.subtle.importKey("raw", sharedSecret, "HKDF", false, [
+      "deriveBits",
+    ]);
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const hkdfBits = await crypto.subtle.deriveBits(
+      {
+        name: "HKDF",
+        hash: "SHA-256",
+        salt: salt,
+        info: textEncoder.encode(messageContext),
+      },
+      hkdfKey,
+      AES_LENGTH,
+    );
+    const aesKey = await AESKey.import({
+      type: "unencrypted key material",
+      data: new Uint8Array(hkdfBits),
+    });
+    const encrypted = await aesKey.encrypt(pt);
+    const packed = mpEncoder.encode([encapsulatedKey, salt, encrypted.data]);
+    return { type: "ciphertext", data: packed };
+  }
+
+  export(): Bytes {
+    return this.key;
+  }
+}
+
+export class MLKEM1024P384PrivateKey {
+  private key: Bytes;
+  constructor(key: Bytes) {
+    this.key = key;
+  }
+
+  async decrypt(ctx: CryptoContext, ct: Ciphertext, messageContext: string): Promise<Plaintext> {
+    const [encapsulatedKey, salt, encrypted] = mpDecoder.decode(ct.data) as [Bytes, Bytes, Bytes];
+    const { sharedSecret } = await ctx.workerManager.mlkem1024p384Decaps(this.key, encapsulatedKey);
+    const hkdfKey = await crypto.subtle.importKey("raw", sharedSecret, "HKDF", false, [
+      "deriveBits",
+    ]);
+    const hkdfBits = await crypto.subtle.deriveBits(
+      {
+        name: "HKDF",
+        hash: "SHA-256",
+        salt: salt,
+        info: textEncoder.encode(messageContext),
+      },
+      hkdfKey,
+      AES_LENGTH,
+    );
+    const aesKey = await AESKey.import({
+      type: "unencrypted key material",
+      data: new Uint8Array(hkdfBits),
+    });
+    const decrypted = await aesKey.decrypt({ type: "ciphertext", data: encrypted });
+    return decrypted;
+  }
+
+  static async import(
+    encryptedPrivateKey: Ciphertext,
+    password: ScryptPassword,
+  ): Promise<MLKEM1024P384PrivateKey> {
+    const rawAESKey = await password.hkdf("mlkem-1024-p384 key encryption", AES_LENGTH);
+    const encryptionKey = await AESKey.import(rawAESKey);
+    const rawPrivateKey = await encryptionKey.decrypt(encryptedPrivateKey);
+    return new MLKEM1024P384PrivateKey(rawPrivateKey.data);
+  }
+
+  async export(password: ScryptPassword): Promise<Ciphertext> {
+    const rawAESKey = await password.hkdf("mlkem-1024-p384 key encryption", AES_LENGTH);
+    const encryptionKey = await AESKey.import(rawAESKey);
+    const encryptedPrivateKey = await encryptionKey.encrypt({ type: "plaintext", data: this.key });
+    return encryptedPrivateKey;
+  }
+}
+
+export async function generateMLKEM1024P384KeyPair(ctx: CryptoContext) {
+  const { publicKey: publicKeyBytes, privateKey: privateKeyBytes } =
+    await ctx.workerManager.mlkem1024p384Keygen();
+  const publicKey = new MLKEM1024P384PublicKey(publicKeyBytes);
+  const privateKey = new MLKEM1024P384PrivateKey(privateKeyBytes);
+  return { publicKey, privateKey };
+}

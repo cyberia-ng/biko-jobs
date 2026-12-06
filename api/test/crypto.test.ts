@@ -6,13 +6,17 @@ import {
   Ed25519PrivateKey,
   Ed25519PublicKey,
   generateEd25519KeyPair,
+  generateMLKEM1024P384KeyPair,
   generateX25519KeyPair,
+  MLKEM1024P384PrivateKey,
+  MLKEM1024P384PublicKey,
   ScryptPassword,
   X25519PrivateKey,
   X25519PublicKey,
   type Plaintext,
   type Salt,
 } from "@biko-jobs/api-client/crypto/index.ts";
+import { CryptoWorkerManager } from "@biko-jobs/api-client/crypto/manager.ts";
 import { describe, expect, test } from "vitest";
 
 describe("crypto", () => {
@@ -152,5 +156,60 @@ describe("crypto", () => {
         ),
       ).toStrictEqual(plaintext);
     });
+  });
+
+  describe("mlkem1024p384", () => {
+    test("encrypt/decrypt round trip", async () => {
+      const { publicKey, privateKey } = await generateMLKEM1024P384KeyPair(ctx);
+      expect(
+        await privateKey.decrypt(
+          ctx,
+          await publicKey.encrypt(ctx, plaintext, "some context"),
+          "some context",
+        ),
+      ).toStrictEqual(plaintext);
+    });
+
+    test("import/export public key", async () => {
+      const key = await generateMLKEM1024P384KeyPair(ctx);
+      const exported = key.publicKey.export();
+      const roundtripped = new MLKEM1024P384PublicKey(exported);
+      expect(
+        await key.privateKey.decrypt(
+          ctx,
+          await roundtripped.encrypt(ctx, plaintext, "some context"),
+          "some context",
+        ),
+      ).toStrictEqual(plaintext);
+    });
+
+    test("import/export private key", async () => {
+      const password = await ScryptPassword.derive(
+        ctx,
+        "password",
+        {
+          type: "salt",
+          data: crypto.getRandomValues(new Uint8Array(16)),
+        },
+        16,
+      );
+      const key = await generateMLKEM1024P384KeyPair(ctx);
+      const exported = await key.privateKey.export(password);
+      const roundtripped = await MLKEM1024P384PrivateKey.import(exported, password);
+      expect(
+        await roundtripped.decrypt(
+          ctx,
+          await key.publicKey.encrypt(ctx, plaintext, "some context"),
+          "some context",
+        ),
+      ).toStrictEqual(plaintext);
+    });
+  });
+});
+
+describe("crypto worker", () => {
+  test("ping", async () => {
+    const manager = new CryptoWorkerManager();
+    await expect(manager.ping()).resolves.not.toThrow();
   });
 });

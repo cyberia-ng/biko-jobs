@@ -5,6 +5,7 @@ import type {
   RPCMessage,
   ServerMessage,
 } from "@biko-jobs/api-client/crypto/rpc-types.ts";
+import type { Bytes } from "@biko-jobs/api-client";
 
 export class CryptoWorkerManager {
   private worker: Worker;
@@ -68,5 +69,26 @@ export class CryptoWorkerManager {
       "scrypt",
     );
     return response.derived;
+  }
+
+  async mlkem1024p384Keygen() {
+    const response = await this.rpc({ type: "mlkem-1024-p384/keygen" }, "mlkem-1024-p384/keygen");
+    return { publicKey: response.publicKey, privateKey: response.privateKey };
+  }
+
+  async mlkem1024p384Encaps(publicKey: Bytes) {
+    const response = await this.rpc(
+      { type: "mlkem-1024-p384/encaps", publicKey },
+      "mlkem-1024-p384/encaps",
+    );
+    return { encapsulatedKey: response.encapsulatedKey, sharedSecret: response.sharedSecret };
+  }
+
+  async mlkem1024p384Decaps(privateKey: Bytes, encapsulatedKey: Bytes) {
+    const response = await this.rpc(
+      { type: "mlkem-1024-p384/decaps", privateKey, encapsulatedKey },
+      "mlkem-1024-p384/decaps",
+    );
+    return { sharedSecret: response.sharedSecret };
   }
 }
