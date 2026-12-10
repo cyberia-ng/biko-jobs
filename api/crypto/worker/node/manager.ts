@@ -1,9 +1,6 @@
-import type { IWorkerThread } from "@biko-jobs/api-client/crypto/context.ts";
-import type {
-  CryptoRPCRequest,
-  CryptoRPCResponse,
-} from "@biko-jobs/api-client/crypto/worker/messages.ts";
-import type { RPCMessage } from "@biko-jobs/api-client/crypto/worker/rpc.ts";
+import type { IWorkerThread } from "../../context.ts";
+import type { CryptoRPCRequest, CryptoRPCResponse } from "../messages.ts";
+import type { RPCMessage } from "../rpc.ts";
 import { Worker } from "node:worker_threads";
 
 export class CryptoNodeWorker implements IWorkerThread<

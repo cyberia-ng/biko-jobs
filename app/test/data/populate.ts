@@ -12,7 +12,7 @@ import {
 import { fakerEN_GB as faker } from "@faker-js/faker";
 import { allStatuses, type StreamAction } from "../../src/service-state/persistent/action.ts";
 import sharp from "sharp";
-import { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
+import { CryptoContext } from "@biko-jobs/api-crypto";
 
 type Image = { fullSize: Buffer<ArrayBuffer>; thumbnail: Buffer<ArrayBuffer> };
 async function loadImages() {

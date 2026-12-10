@@ -1,8 +1,7 @@
-import type { Bytes } from "@biko-jobs/api-client";
-import { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 import {
   AES_LENGTH,
   AESKey,
+  CryptoContext,
   generateMLDSA87P384KeyPair,
   generateMLKEM1024P384KeyPair,
   MLDSA87P384PrivateKey,
@@ -10,9 +9,10 @@ import {
   MLKEM1024P384PrivateKey,
   MLKEM1024P384PublicKey,
   ScryptPassword,
+  type Bytes,
   type Plaintext,
   type Salt,
-} from "@biko-jobs/api-client/crypto/index.ts";
+} from "@biko-jobs/api-crypto";
 import { beforeAll, describe, expect, test } from "vitest";
 
 describe("crypto", () => {

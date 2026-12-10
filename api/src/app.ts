@@ -5,7 +5,7 @@ import { WrappedWebSocketServer } from "./websockets.ts";
 import { Database } from "./database.ts";
 import type { MasterKeyPair } from "@biko-jobs/api-client";
 import { DirectoryBlobStore, MemoryBlobStore } from "@biko-jobs/api/blob-store.ts";
-import { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
+import { CryptoContext } from "@biko-jobs/api-crypto";
 
 export async function createApp(
   opts: {

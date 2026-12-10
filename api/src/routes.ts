@@ -18,7 +18,7 @@ import {
 } from "@biko-jobs/api-client/schemas.ts";
 import { verifier } from "./verification.ts";
 import type { BlobStore } from "./blob-store.ts";
-import type { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
+import type { CryptoContext } from "@biko-jobs/api-crypto";
 
 function msgPackBody(schema: z.ZodType, limit?: number) {
   return (req: Request, res: Response, next: NextFunction) =>

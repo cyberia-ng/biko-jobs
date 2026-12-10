@@ -1,6 +1,6 @@
 import { MasterKeyPair } from "@biko-jobs/api-client";
 import { createApp } from "./app.ts";
-import { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
+import { CryptoContext } from "@biko-jobs/api-crypto";
 
 async function main() {
   const sqlitePath = process.env["SQLITE_PATH"];

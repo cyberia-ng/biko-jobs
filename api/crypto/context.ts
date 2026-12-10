@@ -1,10 +1,7 @@
-import type { Bytes } from "@biko-jobs/api-client";
-import type {
-  CryptoRPCRequest,
-  CryptoRPCResponse,
-} from "@biko-jobs/api-client/crypto/worker/messages.ts";
-import { RPCManager, type RPCMessage } from "@biko-jobs/api-client/crypto/worker/rpc.ts";
-import { CryptoWebWorker } from "@biko-jobs/api-client/crypto/worker/web/manager.ts";
+import type { Bytes } from "./index.ts";
+import type { CryptoRPCRequest, CryptoRPCResponse } from "./worker/messages.ts";
+import { RPCManager, type RPCMessage } from "./worker/rpc.ts";
+import { CryptoWebWorker } from "./worker/web/manager.ts";
 import pick from "lodash/pick.js";
 
 export class CryptoContext {
@@ -24,8 +21,7 @@ export class CryptoContext {
   }
 
   static async node() {
-    const { CryptoNodeWorker } =
-      await import("@biko-jobs/api-client/crypto/worker/node/manager.ts");
+    const { CryptoNodeWorker } = await import("./worker/node/manager.ts");
     const worker = new CryptoNodeWorker();
     return new CryptoContext(worker);
   }

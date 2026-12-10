@@ -24,7 +24,7 @@ import { BulkActions } from "./screens/bulk-actions.tsx";
 import { initialState } from "./service-state/state.ts";
 import { ClientPairing } from "./screens/client-pairing.tsx";
 import { Errors } from "./screens/errors.tsx";
-import { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
+import { CryptoContext } from "@biko-jobs/api-crypto";
 
 window.onload = () => {
   if (import.meta.env.MODE !== "production") {

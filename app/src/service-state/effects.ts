@@ -27,7 +27,7 @@ import {
   type ServerChannelOpts,
 } from "@biko-jobs/api-client/pairing.ts";
 import { type State as NavigationState } from "../navigation/state.ts";
-import type { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
+import type { CryptoContext } from "@biko-jobs/api-crypto";
 
 const AUTH_TOKEN_LIFETIME = Temporal.Duration.from({ minutes: 5 });
 const AUTH_TOKEN_REFRESH_INTERVAL = Temporal.Duration.from({

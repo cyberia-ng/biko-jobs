@@ -16,7 +16,7 @@ import { mpDecoder, mpEncoder } from "@biko-jobs/api-client/messagepack.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
+import { CryptoContext } from "@biko-jobs/api-crypto";
 
 describe("api client", () => {
   let masterKey: MasterKeyPair;

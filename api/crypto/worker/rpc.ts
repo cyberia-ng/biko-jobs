@@ -1,4 +1,4 @@
-import type { IWorkerThread } from "@biko-jobs/api-client/crypto/context.ts";
+import type { IWorkerThread } from "../context.ts";
 import uniqueId from "lodash/uniqueId.js";
 
 export type RPCMessage<T> = { requestId: string; message: T };

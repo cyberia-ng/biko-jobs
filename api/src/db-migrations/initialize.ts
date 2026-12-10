@@ -3,7 +3,7 @@ import { stdin, stdout } from "node:process";
 import { Database, migrateDb } from "@biko-jobs/api/database.ts";
 import { DatabaseSync } from "node:sqlite";
 import { MasterKeyPair } from "@biko-jobs/api-client";
-import { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
+import { CryptoContext } from "@biko-jobs/api-crypto";
 
 async function main() {
   const dbFile = process.argv[2];

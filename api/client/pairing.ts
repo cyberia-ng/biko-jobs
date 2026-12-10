@@ -1,11 +1,11 @@
 import {
-  generateMLKEM1024P384KeyPair,
+  CryptoContext,
   MLKEM1024P384PrivateKey,
   MLKEM1024P384PublicKey,
-} from "@biko-jobs/api-client/crypto/index.ts";
+  generateMLKEM1024P384KeyPair,
+} from "@biko-jobs/api-crypto";
 import { AuthToken, type Bytes } from "./index.ts";
 import { mpDecoder, mpEncoder } from "./messagepack.ts";
-import type { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
 
 export class PairingPublicKey {
   publicKey: MLKEM1024P384PublicKey;
@@ -161,7 +161,7 @@ export class ClientChannel {
     this.ws = ws;
     this.keyPair = keyPair;
     this.fingerprint = keyPair.publicKey.fingerprint;
-    this.cryptoContext = cryptoContext
+    this.cryptoContext = cryptoContext;
   }
 
   static async open(opts: ClientChannelOpts) {

@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest
 import { AuthToken } from "@biko-jobs/api-client";
 import { mpEncoder } from "@biko-jobs/api-client/messagepack.ts";
 import * as schemas from "@biko-jobs/api-client/schemas.ts";
-import { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
+import { CryptoContext } from "@biko-jobs/api-crypto";
 
 describe("pairing", () => {
   let listener: Server;

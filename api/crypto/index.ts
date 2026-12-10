@@ -1,8 +1,13 @@
-import type { Bytes } from "@biko-jobs/api-client";
-import type { CryptoContext } from "./context.ts";
-import { mpDecoder, mpEncoder } from "@biko-jobs/api-client/messagepack.ts";
+import { Decoder, Encoder } from "@msgpack/msgpack";
+import { CryptoContext } from "./context.ts";
+
+export { CryptoContext };
+
+export type Bytes = Uint8Array<ArrayBuffer>;
 
 const textEncoder = new TextEncoder();
+const mpEncoder = new Encoder();
+const mpDecoder = new Decoder();
 
 export type Plaintext = { type: "plaintext"; data: Bytes };
 export type Ciphertext = { type: "ciphertext"; data: Bytes };

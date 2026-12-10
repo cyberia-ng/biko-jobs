@@ -1,7 +1,4 @@
-import type {
-  CryptoRPCRequest,
-  CryptoRPCResponse,
-} from "@biko-jobs/api-client/crypto/worker/messages.ts";
+import type { CryptoRPCRequest, CryptoRPCResponse } from "./messages.ts";
 import { scrypt } from "@noble/hashes/scrypt";
 import { ml_kem1024_p384 } from "@noble/post-quantum/hybrid.js";
 import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";

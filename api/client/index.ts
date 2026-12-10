@@ -1,4 +1,6 @@
-import type { CryptoContext } from "@biko-jobs/api-client/crypto/context.ts";
+import { mpDecoder, mpEncoder } from "@biko-jobs/api-client/messagepack.ts";
+import type { Bytes } from "@biko-jobs/api-client/schemas.ts";
+import * as schemas from "@biko-jobs/api-client/schemas.ts";
 import {
   AESKey,
   generateMLDSA87P384KeyPair,
@@ -8,15 +10,13 @@ import {
   MLKEM1024P384PrivateKey,
   MLKEM1024P384PublicKey,
   ScryptPassword,
+  type CryptoContext,
   type Salt,
-} from "@biko-jobs/api-client/crypto/index.ts";
-import { mpDecoder, mpEncoder } from "@biko-jobs/api-client/messagepack.ts";
-import type { Bytes } from "@biko-jobs/api-client/schemas.ts";
-import * as schemas from "@biko-jobs/api-client/schemas.ts";
+} from "@biko-jobs/api-crypto";
 import pick from "lodash/pick.js";
 import { z } from "zod";
 
-export type { Bytes } from "@biko-jobs/api-client/schemas.ts";
+export type { Bytes };
 
 export type ClientErrorInfo =
   | { type: "http error"; status: number }
